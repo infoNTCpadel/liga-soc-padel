@@ -100,12 +100,22 @@ ok(!P.listPartidos(null).some(x => x.id === openId), 'anular: ya no sale en la l
 
 // ---- 5. vistas ----
 const p2 = P.createPartido({ date: TOM, start_min: 1140, duration_min: 75, court_name: 'Pista 1', organizer_member_no: 'M01', players: [{ name: 'Beto Mar', member_no: 'M02' }] });
+const listForView = P.listPartidos(null);
+const daysForView = [];
+for (const x of listForView) {
+  let d = daysForView.find(y => y.date === x.date);
+  if (!d) { d = { date: x.date, fecha: x.fecha, weekday: x.weekday, matches: [] }; daysForView.push(d); }
+  d.matches.push(x);
+}
 const listaHtml = ejs.render(fs.readFileSync('src/views/partidos/lista.ejs', 'utf8'), {
-  list: P.listPartidos(null), mine: P.myPartidos('M01'), dia: 'semana',
+  list: listForView, days: daysForView, mine: P.myPartidos('M01'), dia: 'semana',
   member: P.getMember('M01'), error: null, info: null,
   filename: 'src/views/partidos/lista.ejs',
 });
-ok(listaHtml.includes('🎾 Partidos abiertos') && listaHtml.includes('📅') && listaHtml.includes('🕐'), 'lista: tarjetas visuales con emojis');
+ok(listaHtml.includes('🎾 Partidos abiertos') && listaHtml.includes('📅') && listaHtml.includes('🕐'), 'lista: calendario con emojis');
+ok(listaHtml.includes('<details') && listaHtml.includes('Mis partidos'), 'lista: Mis partidos oculto en desplegable');
+ok(listaHtml.includes('Cambiar de socio') && listaHtml.includes('/reservar/entrar?next=/partidos'), 'lista: cambiar de socio visible');
+ok(!listaHtml.includes('pcard'), 'lista: sin tarjetas grandes, filas compactas');
 ok(listaHtml.includes('/partidos/' + p2.share_code), 'lista: enlaza por código para compartir');
 const nuevoHtml = ejs.render(fs.readFileSync('src/views/partidos/nuevo.ejs', 'utf8'), {
   member: P.getMember('M01'), courts: [{ id: 1, name: 'Pista 1' }], date: TOM, durations: P.DURATIONS,
@@ -171,6 +181,18 @@ srv.on('error', e => { console.log('FALLO: no arranca', e.message); process.exit
   ok(h.statusCode === 200 && P.partidosPublic() === true, 'admin: enciende partidos_public');
   h = await socio.req('GET', '/partidos');
   ok(h.statusCode === 200 && h.text.includes('Partidos abiertos'), 'puerta on: socio ve la lista');
+  ok(h.text.includes('Cambiar de socio') && h.text.includes('<details'), 'lista HTTP: cambiar de socio + Mis partidos oculto');
+  // cambiar de socio: entrar estando dentro ya no rebota
+  h = await socio.req('GET', '/reservar/entrar?next=/partidos');
+  ok(h.statusCode === 200 && h.text.includes('Sesión actual'), 'entrar estando dentro: muestra el formulario con aviso');
+  h = await socio.req('POST', '/reservar/entrar', { member_no: 'M04', pin: '4444', next: '/partidos' });
+  ok(h.statusCode === 302 && h.location === '/partidos', 'cambiar de socio: entrar con otro código');
+  h = await socio.req('GET', '/partidos');
+  ok(h.text.includes('Entrado como <strong>Dani Gil</strong>'), 'cambiar de socio: ya es Dani');
+  h = await socio.req('GET', '/reservar/salir?next=/partidos');
+  ok(h.statusCode === 302 && h.location === '/reservar/entrar?next=%2Fpartidos', 'salir con next: va al login con vuelta a partidos');
+  // volver a entrar como M02 para seguir
+  await socio.req('POST', '/reservar/entrar', { member_no: 'M02', pin: '2222', next: '/reservar/mis' });
   // crear partido abierto como socio (M02, libre ese día DAT)
   h = await socio.req('POST', '/partidos/nuevo', { date: DAT, start: '19:00', duration_min: '75', court_name: 'Pista 1' });
   ok(h.statusCode === 302 && /^\/partidos\/[A-Z0-9]{6}$/.test(h.location), 'crear: redirige al detalle por código');

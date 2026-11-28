@@ -59,8 +59,15 @@ router.get('/', gatePartidos, (req, res) => {
     return p.date <= in7;
   });
   const mine = member ? P.myPartidos(member.member_no) : [];
+  // Calendario: partidos agrupados por día, en orden.
+  const days = [];
+  for (const p of list) {
+    let d = days.find(x => x.date === p.date);
+    if (!d) { d = { date: p.date, fecha: p.fecha, weekday: p.weekday, matches: [] }; days.push(d); }
+    d.matches.push(p);
+  }
   res.renderPage('partidos/lista', {
-    list, mine, dia, member,
+    list, days, mine, dia, member,
     error: req.query.err || null, info: req.query.ok || null,
   });
 });

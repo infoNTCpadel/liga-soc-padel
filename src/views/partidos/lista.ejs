@@ -1,17 +1,21 @@
 <style>
-.pcard{border-left:5px solid var(--lime);padding:1em 1.1em;margin-bottom:.9em}
-.pcard.full{border-left-color:#999;opacity:.75}
-.pcard h3{margin:.1em 0 .3em;font-size:1.15em}
-.pcard .meta{font-size:.95em}
 .pill{display:inline-block;padding:.15em .7em;border-radius:999px;font-size:.85em;font-weight:700}
 .pill.open{background:#e9f7ef;color:#146c39}
 .pill.full{background:#f0f0f0;color:#666}
 .pill.mine{background:#c6f135;color:#111}
+details.mine{margin-bottom:.9em}
+details.mine summary{cursor:pointer;font-weight:700;padding:.5em 0}
+.dayhead{margin:1em 0 .4em;font-size:1.05em}
+.drow{padding:.55em 0;border-bottom:1px solid var(--line)}
+.drow:last-child{border-bottom:0}
 </style>
 <h1>🎾 Partidos abiertos</h1>
 <p class="mut">Partidos con plazas libres para apuntarte. Solo ves los de tu nivel (±1). Sin reserva de pista: el partido es el partido.</p>
 <% if (error) { %><div class="alert error"><%= error %></div><% } %>
 <% if (info) { %><div class="alert ok"><%= info %></div><% } %>
+<% if (member) { %>
+<p>👤 Entrado como <strong><%= member.name %></strong> (socio <%= member.member_no %>) · <a href="/reservar/entrar?next=/partidos">Cambiar de socio</a></p>
+<% } %>
 <div class="card">
   <a class="btn" href="/partidos/nuevo">+ Crear partido abierto</a>
   <span class="mut" style="margin-left:.8em">
@@ -23,28 +27,32 @@
 </div>
 
 <% if (member && mine.length) { %>
-<h3>🙋 Mis partidos (<%= mine.length %>)</h3>
-<% for (const p of mine) { %>
-<div class="card pcard <%= p.full ? 'full' : '' %>">
-  <h3>📅 <%= p.fecha %> · 🕐 <%= p.start %>–<%= p.end %></h3>
-  <p class="meta">🎾 <%= p.court_name %><% if (p.range) { %> · Nivel <%= p.range %><% } %> ·
-    <span class="pill <%= p.full ? 'full' : 'open' %>"><%= p.full ? '🔴 Completo' : '🟢 ' + p.spots + (p.spots === 1 ? ' plaza libre' : ' plazas libres') %></span>
-    <% if (p.organizer_member_no === member.member_no) { %><span class="pill mine">Mío</span><% } %></p>
-  <p class="meta">👥 <%= p.players.map(x => x.name + (x.is_guest ? ' (inv.)' : '')).join(' · ') %><% for (let i = 0; i < p.spots; i++) { %> · <span class="mut">— plaza libre —</span><% } %></p>
-  <a class="btn small" href="/partidos/<%= p.share_code %>">Ver partido</a>
-</div>
-<% } %>
+<details class="mine card">
+  <summary>🙋 Mis partidos (<%= mine.length %>) — ver</summary>
+  <% for (const p of mine) { %>
+  <div class="mrow drow">
+    <span class="mline">📅 <%= p.fecha %> · 🕐 <%= p.start %>–<%= p.end %> · 🎾 <%= p.court_name %>
+      <span class="pill <%= p.full ? 'full' : 'open' %>"><%= p.full ? '🔴 Completo' : '🟢 ' + p.spots + (p.spots === 1 ? ' plaza libre' : ' plazas libres') %></span>
+      <% if (p.organizer_member_no === member.member_no) { %><span class="pill mine">Mío</span><% } %><br>
+      <span class="mut" style="font-size:.9em">👥 <%= p.players.map(x => x.name + (x.is_guest ? ' (inv.)' : '')).join(' · ') %></span></span>
+    <span class="macts"><a class="btn small ghost" href="/partidos/<%= p.share_code %>">Ver</a></span>
+  </div>
+  <% } %>
+</details>
 <% } %>
 
-<h3>📋 Partidos con plazas (<%= list.length %>)</h3>
-<% if (!list.length) { %><p class="mut">No hay partidos abiertos en este periodo. Crea el primero 👆</p><% } %>
-<% for (const p of list) { %>
-<div class="card pcard">
-  <h3>📅 <%= p.fecha %> · 🕐 <%= p.start %>–<%= p.end %></h3>
-  <p class="meta">🎾 <%= p.court_name %><% if (p.range) { %> · Nivel <%= p.range %><% } %> ·
-    <span class="pill open">🟢 <%= p.spots %> <%= p.spots === 1 ? 'plaza libre' : 'plazas libres' %></span></p>
-  <p class="meta">👥 Organiza: <strong><%= p.organizer_name %></strong><% if (member) { %><br>Juegan: <%= p.players.map(x => x.name + (x.is_guest ? ' (inv.)' : '')).join(' · ') %><% } %></p>
-  <a class="btn small" href="/partidos/<%= p.share_code %>">Ver partido</a>
+<% if (!days.length) { %><p class="mut">No hay partidos abiertos en este periodo. Crea el primero 👆</p><% } %>
+<% for (const d of days) { %>
+<h3 class="dayhead">📅 <%= d.fecha %> <span class="mut" style="font-weight:400">(<%= d.matches.length %> <%= d.matches.length === 1 ? 'partido' : 'partidos' %>)</span></h3>
+<div class="card" style="padding-top:.2em;padding-bottom:.2em">
+  <% for (const p of d.matches) { %>
+  <div class="mrow drow">
+    <span class="mline">🕐 <%= p.start %>–<%= p.end %> · 🎾 <%= p.court_name %><% if (p.range) { %> · Nivel <%= p.range %><% } %>
+      <span class="pill open">🟢 <%= p.spots %> <%= p.spots === 1 ? 'plaza libre' : 'plazas libres' %></span><br>
+      <span class="mut" style="font-size:.9em">Organiza: <strong><%= p.organizer_name %></strong><% if (member) { %> · 👥 <%= p.players.map(x => x.name + (x.is_guest ? ' (inv.)' : '')).join(' · ') %><% } %></span></span>
+    <span class="macts"><a class="btn small" href="/partidos/<%= p.share_code %>">Ver</a></span>
+  </div>
+  <% } %>
 </div>
 <% } %>
 <% if (!member) { %><p class="mut">Entra con tu nº de socio para ver quién juega y apuntarte.</p><% } %>

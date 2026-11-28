@@ -50,15 +50,17 @@ function pinFail(no) {
 }
 
 // ---- acceso con PIN ----
+// Si ya estás dentro como otro socio, el formulario sigue mostrándose
+// (con aviso): entrar con otro código cambia de socio directamente.
 router.get('/entrar', (req, res) => {
-  if (me(req)) return res.redirect('/reservar/mis');
-  res.renderPage('reservas/entrar', { error: null, next: req.query.next || '/reservar/mis', member_no: '', join: req.query.join === '1' });
+  const current = me(req);
+  res.renderPage('reservas/entrar', { error: null, next: req.query.next || '/reservar/mis', member_no: '', join: req.query.join === '1', current });
 });
 router.post('/entrar', (req, res) => {
   const no = (req.body.member_no || '').trim();
   const next = req.body.next && req.body.next.startsWith('/') ? req.body.next : '/reservar/mis';
   const join = req.body.join === '1';
-  const render = (error) => res.renderPage('reservas/entrar', { error, next, member_no: no, join });
+  const render = (error) => res.renderPage('reservas/entrar', { error, next, member_no: no, join, current: me(req) });
   const m = B.getMember(no);
   if (!m || !m.active) return render('Nº de socio no encontrado o desactivado.');
   if (!B.hasPin(no)) return render('Aún no tienes PIN: usa "Activar mi acceso" primero.');
@@ -119,7 +121,8 @@ router.post('/activar', (req, res) => {
 });
 router.get('/salir', (req, res) => {
   delete req.session.bookingMemberNo;
-  res.redirect('/reservar');
+  const next = req.query.next && req.query.next.startsWith('/') ? req.query.next : null;
+  res.redirect(next ? '/reservar/entrar?next=' + encodeURIComponent(next) : '/reservar');
 });
 
 // ---- mis datos: cambiar teléfono y PIN ----

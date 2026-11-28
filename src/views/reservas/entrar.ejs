@@ -7,6 +7,9 @@
 </style>
 <h1>Entrar</h1>
 <% if (error) { %><div class="alert error"><%= error %></div><% } %>
+<% if (typeof current !== 'undefined' && current) { %>
+<div class="alert ok">👤 Sesión actual: <strong><%= current.name %></strong> (socio <%= current.member_no %>). Entra con otro código para cambiar de socio, o <a href="/reservar/salir">sal de esta sesión</a>.</div>
+<% } %>
 <div class="card">
   <form method="post" action="/reservar/entrar" id="loginForm">
     <input type="hidden" name="next" value="<%= next %>">
