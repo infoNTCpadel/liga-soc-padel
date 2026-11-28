@@ -5,6 +5,7 @@
 const express = require('express');
 const { db } = require('../db');
 const P = require('../lib/partidos');
+const Push = require('../lib/push');
 
 const router = express.Router();
 router.use((req, res, next) => {
@@ -43,6 +44,26 @@ function gatePartidos(req, res, next) {
 function shareUrl(req, p) {
   return req.protocol + '://' + req.get('host') + '/partidos/' + p.share_code;
 }
+
+// ---- avisos push (PWA): suscripción del socio ----
+router.get('/push/vapid-key', requireMember, (req, res) => {
+  res.json({ publicKey: Push.getVapidPublicKey() });
+});
+router.get('/push/estado', requireMember, (req, res) => {
+  const member = me(req);
+  res.json({ subscribed: Push.hasSubscription(member.member_no), enabled: Push.pushEnabled() });
+});
+router.post('/push/suscribir', requireMember, (req, res) => {
+  const member = me(req);
+  const r = Push.subscribe(member.member_no, req.body);
+  if (r.error) return res.status(400).json(r);
+  res.json({ ok: true });
+});
+router.post('/push/desactivar', requireMember, (req, res) => {
+  const member = me(req);
+  Push.unsubscribe(member.member_no, req.body && req.body.endpoint);
+  res.json({ ok: true });
+});
 
 // ---- lista de partidos abiertos ----
 router.get('/', gatePartidos, (req, res) => {
@@ -99,6 +120,7 @@ router.post('/nuevo', gatePartidos, requireMember, (req, res) => {
     organizer_member_no: member.member_no, players,
   });
   if (r.error) return fail(r.error);
+  Push.kick();
   res.redirect('/partidos/' + r.share_code);
 });
 
@@ -136,6 +158,8 @@ router.post('/:id/unirse', gatePartidos, requireMember, (req, res) => {
   if (!p) return res.redirect('/partidos');
   const r = P.joinPartido(p.id, member);
   if (r.error) return res.redirect('/partidos/' + p.share_code + '?err=' + encodeURIComponent(r.error));
+  Push.onAccepted(p.id, member.member_no);
+  Push.kick();
   res.redirect('/partidos/' + p.share_code + '?ok=' + encodeURIComponent('Te has apuntado al partido.'));
 });
 router.post('/:id/salir', gatePartidos, requireMember, (req, res) => {
@@ -144,6 +168,7 @@ router.post('/:id/salir', gatePartidos, requireMember, (req, res) => {
   if (!p) return res.redirect('/partidos');
   const r = P.leavePartido(p.id, member);
   if (r.error) return res.redirect('/partidos/' + p.share_code + '?err=' + encodeURIComponent(r.error));
+  Push.kick();
   res.redirect('/partidos?ok=' + encodeURIComponent('Te has salido del partido.'));
 });
 router.post('/:id/anadir-jugador', gatePartidos, requireMember, (req, res) => {
@@ -155,6 +180,7 @@ router.post('/:id/anadir-jugador', gatePartidos, requireMember, (req, res) => {
     member_no: (req.body.p_member || '').trim(),
   });
   if (r.error) return res.redirect('/partidos/' + p.share_code + '?err=' + encodeURIComponent(r.error));
+  Push.kick();
   res.redirect('/partidos/' + p.share_code + '?ok=' + encodeURIComponent('Jugador añadido.'));
 });
 router.post('/:id/quitar-jugador', gatePartidos, requireMember, (req, res) => {
@@ -163,6 +189,7 @@ router.post('/:id/quitar-jugador', gatePartidos, requireMember, (req, res) => {
   if (!p) return res.redirect('/partidos');
   const r = P.removePlayer(p.id, member.member_no, parseInt(req.body.player_id, 10));
   if (r.error) return res.redirect('/partidos/' + p.share_code + '?err=' + encodeURIComponent(r.error));
+  Push.kick();
   res.redirect('/partidos/' + p.share_code + '?ok=' + encodeURIComponent('Jugador quitado.'));
 });
 router.post('/:id/anular', gatePartidos, requireMember, (req, res) => {
@@ -171,6 +198,7 @@ router.post('/:id/anular', gatePartidos, requireMember, (req, res) => {
   if (!p) return res.redirect('/partidos');
   const r = P.cancelPartido(p.id, member.member_no);
   if (r.error) return res.redirect('/partidos/' + p.share_code + '?err=' + encodeURIComponent(r.error));
+  Push.markDone(p.id);
   res.redirect('/partidos?ok=' + encodeURIComponent('Partido anulado.'));
 });
 

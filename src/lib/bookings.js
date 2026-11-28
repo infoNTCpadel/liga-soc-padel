@@ -204,6 +204,8 @@ function getConfig() {
     hours_json: cfg('hours_json'),
     charge_presets: cfg('charge_presets'),
     partidos_public: cfg('partidos_public'),
+    push_enabled: cfg('push_enabled'),
+    push_wait_min: parseInt(cfg('push_wait_min'), 10),
   };
 }
 // Valida la configuración: horarios coherentes y al menos una duración válida.

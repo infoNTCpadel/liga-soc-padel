@@ -35,6 +35,13 @@ CREATE TABLE IF NOT EXISTS partido_players(
   member_no TEXT NOT NULL DEFAULT '',
   is_guest INTEGER NOT NULL DEFAULT 0
 );`);
+// cascade_done: 1 cuando la cascada ya no tiene a quién avisar (o el partido
+// se completó/empezó); se resetea al reabrirse una plaza.
+for (const sql of [
+  'ALTER TABLE partidos ADD COLUMN cascade_done INTEGER NOT NULL DEFAULT 0',
+]) {
+  try { pdb.exec(sql); } catch (e) { /* ya existe */ }
+}
 
 // Reglas propias del módulo (no dependen de la config de reservas).
 const OPEN_MIN = 480;    // 08:00
@@ -216,6 +223,7 @@ function refreshStatus(id) {
   const total = pdb.prepare('SELECT COUNT(*) c FROM partido_players WHERE partido_id = ?').get(id).c;
   const st = total >= MAX_PLAYERS ? 'full' : 'open';
   pdb.prepare("UPDATE partidos SET status = ? WHERE id = ? AND status != 'cancelled'").run(st, id);
+  if (st === 'open') pdb.prepare('UPDATE partidos SET cascade_done = 0 WHERE id = ?').run(id);
 }
 function createPartido({ date, start_min, duration_min, court_name, organizer_member_no, players }) {
   const org = getMember(organizer_member_no);

@@ -192,4 +192,10 @@ if (process.env.BREVO_API_KEY) {
 
 app.listen(PORT, () => {
   console.log(`Liga padel escuchando en http://localhost:${PORT}`);
+  // Ticker de la cascada de avisos push (partidos): un pase cada minuto.
+  try {
+    const Push = require('./lib/push');
+    setInterval(() => { Push.tick().catch(() => {}); }, 60000);
+    setTimeout(() => { Push.tick().catch(() => {}); }, 5000);
+  } catch (e) { console.error('push tick init:', e.message); }
 });

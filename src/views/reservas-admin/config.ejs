@@ -47,6 +47,11 @@
       <p class="hint">Requiere <code>BREVO_API_KEY</code> y <code>MAIL_FROM</code> en el servidor. Sin clave no se envía nada.</p></div>
     <div class="field"><label><input type="checkbox" name="partidos_public" value="1" <%= config.partidos_public === '1' ? 'checked' : '' %>> Partidos abiertos visibles para los socios</label>
       <p class="hint">Módulo en pruebas: apagado solo lo ve el admin. Actívalo cuando esté probado.</p></div>
+    <div class="field"><label><input type="checkbox" name="push_enabled" value="1" <%= config.push_enabled !== '0' ? 'checked' : '' %>> Avisos push de partidos abiertos</label>
+      <p class="hint">Cascada: avisa de uno en uno a socios de nivel ±1 con avisos activados (<%= typeof pushCount !== 'undefined' ? pushCount : 0 %> <%= (typeof pushCount !== 'undefined' ? pushCount : 0) === 1 ? 'socio' : 'socios' %>). Solo corre con los partidos visibles para socios.</p></div>
+    <div class="field"><label>Espera de la cascada (minutos por socio)</label>
+      <input type="number" name="push_wait_min" value="<%= config.push_wait_min || 30 %>" min="5" max="180" step="5">
+      <p class="hint">Tiempo que tiene cada socio avisado para apuntarse antes de avisar al siguiente.</p></div>
     <div class="field"><label>&nbsp;</label><button class="btn" type="submit">Guardar</button></div>
   </div>
 </form>

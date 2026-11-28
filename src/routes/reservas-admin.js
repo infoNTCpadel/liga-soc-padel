@@ -3,6 +3,7 @@
 const express = require('express');
 const { db, getAdminHash } = require('../db');
 const B = require('../lib/bookings');
+const Push = require('../lib/push');
 
 const router = express.Router();
 function requireAdmin(req, res, next) {
@@ -252,7 +253,7 @@ router.post('/nueva', (req, res) => {
 // ---- configuración ----
 router.get('/config', (req, res) => {
   const config = B.getConfig();
-  res.renderPage('reservas-admin/config', { error: null, ok: null, config, minToStr: B.minToStr, chargePresetsText: presetsText(), ...hoursFormState(config) });
+  res.renderPage('reservas-admin/config', { error: null, ok: null, config, minToStr: B.minToStr, chargePresetsText: presetsText(), pushCount: Push.countSubscribers(), ...hoursFormState(config) });
 });
 router.post('/config', (req, res) => {
   const open_min = B.strToMin(req.body.open) ?? 480;
@@ -266,7 +267,7 @@ router.post('/config', (req, res) => {
   const err = B.validateConfig(open_min, close_min, durationsStr);
   const renderErr = (msg) => {
     const config = B.getConfig();
-    return res.renderPage('reservas-admin/config', { error: msg, ok: null, config, minToStr: B.minToStr, chargePresetsText: req.body.charge_presets || '', ...hoursFormState(config) });
+    return res.renderPage('reservas-admin/config', { error: msg, ok: null, config, minToStr: B.minToStr, chargePresetsText: req.body.charge_presets || '', pushCount: Push.countSubscribers(), ...hoursFormState(config) });
   };
   if (err) return renderErr(err);
   // Horarios por día de la semana: solo se guarda lo que difiera del horario general.
@@ -302,6 +303,8 @@ router.post('/config', (req, res) => {
   B.setCfg('charge_presets', JSON.stringify(B.parseChargePresets(req.body.charge_presets || '')));
   B.setCfg('reminders_enabled', req.body.reminders_enabled === '1' ? '1' : '0');
   B.setCfg('partidos_public', req.body.partidos_public === '1' ? '1' : '0');
+  B.setCfg('push_enabled', req.body.push_enabled === '1' ? '1' : '0');
+  B.setCfg('push_wait_min', Math.min(180, Math.max(5, parseInt(req.body.push_wait_min, 10) || 30)));
   B.setCfg('reminder_hours', Math.min(24, Math.max(1, parseInt(req.body.reminder_hours, 10) || 3)));
   // Solo se tocan los horarios por día si el formulario los traía (no borrar overrides con un POST antiguo).
   if (hasWdFields || req.body.special_dates !== undefined) B.setCfg('hours_json', JSON.stringify(hv.value));
