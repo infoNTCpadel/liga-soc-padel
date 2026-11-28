@@ -1,14 +1,15 @@
-// Módulo de partidos abiertos (fase 1: publicar, ver lista y apuntarse a mano).
+// Módulo de partidos abiertos — SIN vínculo con el módulo de reservas.
+// Un partido es solo día, hora, duración, pista (etiqueta) y jugadores.
 // EN PRUEBAS: mientras partidos_public sea '0', solo lo ve el admin.
 // Cuando Mathius lo active en Admin → Reservas → Configuración, lo verán los socios.
 const express = require('express');
 const { db } = require('../db');
-const B = require('../lib/bookings');
+const P = require('../lib/partidos');
 
 const router = express.Router();
 router.use((req, res, next) => {
   res.locals.section = 'public'; res.locals.sub = 'partidos';
-  res.locals.partidosPublic = B.getConfig().partidos_public === '1' || !!req.session.admin;
+  res.locals.partidosPublic = P.partidosPublic() || !!req.session.admin;
   next();
 });
 
@@ -21,15 +22,14 @@ function validDate(s) {
   return /^\d{4}-\d{2}-\d{2}$/.test(s || '') ? s : null;
 }
 function clampDate(s) {
-  const c = B.getConfig();
-  const today = B.todayStr(), max = B.addDays(today, c.days_ahead);
+  const today = P.todayStr(), max = P.addDays(today, P.DAYS_AHEAD);
   if (!s || s < today) return today;
   if (s > max) return max;
   return s;
 }
 function me(req) {
   const no = req.session.bookingMemberNo;
-  return no ? B.getMember(no) : null;
+  return no ? P.getMember(no) : null;
 }
 function requireMember(req, res, next) {
   if (me(req)) return next();
@@ -40,72 +40,130 @@ function gatePartidos(req, res, next) {
   if (res.locals.partidosPublic) return next();
   res.redirect('/reservar');
 }
+function shareUrl(req, p) {
+  return req.protocol + '://' + req.get('host') + '/partidos/' + p.share_code;
+}
 
 // ---- lista de partidos abiertos ----
 router.get('/', gatePartidos, (req, res) => {
   const member = me(req);
   const viewer = member ? { member_no: member.member_no, level: member.level } : null;
-  const all = B.listOpenMatches(viewer);
+  const all = P.listPartidos(viewer);
   const dia = ['hoy', 'manana', 'semana', 'todos'].includes(req.query.dia) ? req.query.dia : 'semana';
-  const today = B.todayStr();
-  const in7 = B.addDays(today, 7);
-  const list = all.filter(b => {
-    if (dia === 'hoy') return b.date === today;
-    if (dia === 'manana') return b.date === B.addDays(today, 1);
+  const today = P.todayStr();
+  const in7 = P.addDays(today, 7);
+  const list = all.filter(p => {
+    if (dia === 'hoy') return p.date === today;
+    if (dia === 'manana') return p.date === P.addDays(today, 1);
     if (dia === 'todos') return true;
-    return b.date <= in7;
+    return p.date <= in7;
   });
-  const mine = member
-    ? all.filter(b => b.titular_member_no === member.member_no || b.players.some(p => p.member_no === member.member_no))
-    : [];
+  const mine = member ? P.myPartidos(member.member_no) : [];
   res.renderPage('partidos/lista', {
-    list, mine, dia, member, minToStr: B.minToStr,
+    list, mine, dia, member,
     error: req.query.err || null, info: req.query.ok || null,
   });
 });
 
-// ---- crear un partido abierto ----
+// ---- crear un partido ----
 router.get('/nuevo', gatePartidos, requireMember, (req, res) => {
   const member = me(req);
   const courts = activeCourts();
-  const date = validDate(req.query.date) ? clampDate(req.query.date) : B.addDays(B.todayStr(), 1);
-  const court = courts.find(x => x.id === parseInt(req.query.court_id, 10)) || courts[0] || null;
-  let starts = [];
-  if (court) {
-    for (const g of B.freeSegments(court.id, date)) {
-      for (const s of B.bookableStarts(g.start, g.end, date)) starts.push(s);
-    }
-  }
+  const date = validDate(req.query.date) ? clampDate(req.query.date) : P.addDays(P.todayStr(), 1);
   res.renderPage('partidos/nuevo', {
-    member, courts, court, date, starts, config: B.getConfig(),
-    minToStr: B.minToStr, error: req.query.err || null,
+    member, courts, date, durations: P.DURATIONS,
+    error: req.query.err || null,
   });
 });
 router.post('/nuevo', gatePartidos, requireMember, (req, res) => {
   const member = me(req);
-  const court = activeCourts().find(x => x.id === parseInt(req.body.court_id, 10));
   const date = clampDate(validDate(req.body.date));
-  const fail = (msg) => res.redirect('/partidos/nuevo?date=' + date + (court ? '&court_id=' + court.id : '') + '&err=' + encodeURIComponent(msg));
-  if (!court) return fail('Pista no válida.');
-  const start_min = parseInt(req.body.start_min, 10);
+  const fail = (msg) => res.redirect('/partidos/nuevo?date=' + date + '&err=' + encodeURIComponent(msg));
+  const start_min = P.strToMin(req.body.start);
+  if (start_min === null) return fail('Hora no válida.');
   const duration_min = parseInt(req.body.duration_min, 10);
   const players = [1, 2, 3].map(i => ({
     name: (req.body['p' + i + '_name'] || '').trim(),
     member_no: (req.body['p' + i + '_member'] || '').trim(),
   }));
-  const filled = players.filter(p => p.name).length;
-  // Igual que la reserva normal: si faltan jugadores, se publica como abierto.
-  const r = B.quickBook({
-    court_id: court.id, court_name: court.name, date, start_min, duration_min,
-    titular_member_no: member.member_no, players, open: filled < 3,
+  const r = P.createPartido({
+    date, start_min, duration_min,
+    court_name: (req.body.court_name || '').trim() || 'A concretar',
+    organizer_member_no: member.member_no, players,
   });
   if (r.error) return fail(r.error);
-  res.redirect('/reservar/abierto/' + r.id + '?from=partidos');
+  res.redirect('/partidos/' + r.share_code);
 });
 
-// ---- detalle: reutiliza la vista de partido abierto ----
-router.get('/:id', gatePartidos, (req, res) => {
-  res.redirect('/reservar/abierto/' + req.params.id + '?from=partidos');
+// ---- buscador de socios (para añadir jugadores) ----
+router.get('/socios/buscar', requireMember, (req, res) => {
+  res.json(P.searchMembers(req.query.q || ''));
+});
+
+// ---- detalle del partido (por id o por código para compartir) ----
+router.get('/:idOrCode', gatePartidos, (req, res) => {
+  const member = me(req);
+  const p = P.getPartido(req.params.idOrCode);
+  if (!p || p.status === 'cancelled') return res.redirect('/partidos');
+  const viewer = member ? { member_no: member.member_no, level: member.level } : null;
+  if (!P.visibleTo(p, viewer) && !(member && p.organizer_member_no === member.member_no)
+    && !(member && p.players.some(x => x.member_no === member.member_no)))
+    return res.redirect('/partidos');
+  const mine = member && p.organizer_member_no === member.member_no;
+  const already = member && p.players.some(x => x.member_no === member.member_no);
+  const url = shareUrl(req, p);
+  const waText = '🎾 Partido de pádel el ' + p.fecha + ' a las ' + p.start + ' en Kanbe'
+    + (p.court_name !== 'A concretar' ? ' (' + p.court_name + ')' : '')
+    + ' — quedan ' + p.spots + (p.spots === 1 ? ' plaza' : ' plazas') + ': ' + url;
+  res.renderPage('partidos/detalle', {
+    p, member, mine, already,
+    shareUrl: url,
+    waUrl: 'https://wa.me/?text=' + encodeURIComponent(waText),
+    error: req.query.err || null, info: req.query.ok || null,
+  });
+});
+router.post('/:id/unirse', gatePartidos, requireMember, (req, res) => {
+  const member = me(req);
+  const p = P.getPartido(req.params.id);
+  if (!p) return res.redirect('/partidos');
+  const r = P.joinPartido(p.id, member);
+  if (r.error) return res.redirect('/partidos/' + p.share_code + '?err=' + encodeURIComponent(r.error));
+  res.redirect('/partidos/' + p.share_code + '?ok=' + encodeURIComponent('Te has apuntado al partido.'));
+});
+router.post('/:id/salir', gatePartidos, requireMember, (req, res) => {
+  const member = me(req);
+  const p = P.getPartido(req.params.id);
+  if (!p) return res.redirect('/partidos');
+  const r = P.leavePartido(p.id, member);
+  if (r.error) return res.redirect('/partidos/' + p.share_code + '?err=' + encodeURIComponent(r.error));
+  res.redirect('/partidos?ok=' + encodeURIComponent('Te has salido del partido.'));
+});
+router.post('/:id/anadir-jugador', gatePartidos, requireMember, (req, res) => {
+  const member = me(req);
+  const p = P.getPartido(req.params.id);
+  if (!p) return res.redirect('/partidos');
+  const r = P.addPlayer(p.id, member.member_no, {
+    name: (req.body.p_name || '').trim(),
+    member_no: (req.body.p_member || '').trim(),
+  });
+  if (r.error) return res.redirect('/partidos/' + p.share_code + '?err=' + encodeURIComponent(r.error));
+  res.redirect('/partidos/' + p.share_code + '?ok=' + encodeURIComponent('Jugador añadido.'));
+});
+router.post('/:id/quitar-jugador', gatePartidos, requireMember, (req, res) => {
+  const member = me(req);
+  const p = P.getPartido(req.params.id);
+  if (!p) return res.redirect('/partidos');
+  const r = P.removePlayer(p.id, member.member_no, parseInt(req.body.player_id, 10));
+  if (r.error) return res.redirect('/partidos/' + p.share_code + '?err=' + encodeURIComponent(r.error));
+  res.redirect('/partidos/' + p.share_code + '?ok=' + encodeURIComponent('Jugador quitado.'));
+});
+router.post('/:id/anular', gatePartidos, requireMember, (req, res) => {
+  const member = me(req);
+  const p = P.getPartido(req.params.id);
+  if (!p) return res.redirect('/partidos');
+  const r = P.cancelPartido(p.id, member.member_no);
+  if (r.error) return res.redirect('/partidos/' + p.share_code + '?err=' + encodeURIComponent(r.error));
+  res.redirect('/partidos?ok=' + encodeURIComponent('Partido anulado.'));
 });
 
 module.exports = router;

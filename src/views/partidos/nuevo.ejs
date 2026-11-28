@@ -6,35 +6,26 @@
 .pill{display:inline-block;background:#2b351f;border:1px solid var(--lime);color:var(--lime);border-radius:999px;padding:0 .55em;font-size:.85em;margin-right:.3em}
 .pill.inv{background:#3a2f14;border-color:var(--amber);color:var(--amber)}
 </style>
-<h1>Crear partido abierto</h1>
-<p class="mut">Reserva la pista y publica el partido: otros socios de tu nivel (±1) podrán apuntarse a las plazas que dejes libres.</p>
+<h1>🎾 Crear partido abierto</h1>
+<p class="mut">Publica el partido: otros socios de tu nivel (±1) podrán apuntarse a las plazas que dejes libres. Sin reserva de pista.</p>
 <% if (error) { %><div class="alert error"><%= error %></div><% } %>
 <div class="card">
-  <form method="get" action="/partidos/nuevo" style="display:flex;gap:.6em;flex-wrap:wrap;align-items:flex-end">
-    <div class="field"><label>Día</label><input type="date" name="date" value="<%= date %>" required></div>
-    <div class="field"><label>Pista</label>
-      <select name="court_id"><% for (const c of courts) { %><option value="<%= c.id %>" <%= court && c.id === court.id ? 'selected' : '' %>><%= c.name %></option><% } %></select>
-    </div>
-    <button class="btn small ghost" type="submit">Ver horas libres</button>
-  </form>
-</div>
-<% if (court && starts.length) { %>
-<div class="card">
   <form method="post" action="/partidos/nuevo">
-    <input type="hidden" name="court_id" value="<%= court.id %>">
-    <input type="hidden" name="date" value="<%= date %>">
-    <div class="field"><label>Hora de inicio — <%= court.name %> · <%= date.slice(8,10) %>/<%= date.slice(5,7) %></label>
-      <select name="start_min" required>
-        <% for (const v of starts) { %><option value="<%= v.start_min %>"><%= minToStr(v.start_min) %></option><% } %>
-      </select>
-    </div>
-    <div class="field"><label>Duración</label>
+    <div class="field"><label>📅 Día</label><input type="date" name="date" value="<%= date %>" required></div>
+    <div class="field"><label>🕐 Hora de inicio</label><input type="time" name="start" value="19:00" step="900" required></div>
+    <div class="field"><label>⏱️ Duración</label>
       <select name="duration_min">
-        <% for (const d of config.durations) { %><option value="<%= d %>" <%= d === Math.max(...config.durations) ? 'selected' : '' %>><%= d %> minutos</option><% } %>
+        <% for (const d of durations) { %><option value="<%= d %>" <%= d === 75 ? 'selected' : '' %>><%= d %> minutos</option><% } %>
       </select>
     </div>
-    <h3>Jugadores (tú ya cuentas como 1)</h3>
-    <p class="mut">Busca por nombre, nº de socio o móvil. Si pones un nombre que no es socio, contará como invitado (pago en recepción). Puedes dejar huecos: el partido se publica como abierto.</p>
+    <div class="field"><label>🎾 Pista (orientativa, no es una reserva)</label>
+      <select name="court_name">
+        <option value="A concretar">A concretar</option>
+        <% for (const c of courts) { %><option value="<%= c.name %>"><%= c.name %></option><% } %>
+      </select>
+    </div>
+    <h3>👥 Jugadores (tú ya cuentas como 1)</h3>
+    <p class="mut">Busca por nombre, nº de socio o móvil. Si pones un nombre que no es socio, contará como invitado. Puedes dejar huecos: el partido se publica como abierto y lo completas compartiendo el enlace.</p>
     <% for (let i = 1; i <= 3; i++) { %>
     <div class="field prow">
       <label>Jugador <%= i + 1 %></label>
@@ -49,7 +40,6 @@
     <a class="btn ghost" href="/partidos" style="margin-left:.5em">Cancelar</a>
   </form>
 </div>
-<% } else if (court) { %><p class="mut">No quedan horas libres en esa pista y día.</p><% } %>
 <script>
 (function(){
   document.querySelectorAll('.prow').forEach(row => {
@@ -67,7 +57,7 @@
       const v = input.value.trim();
       if (v.length < 2) { list.style.display = 'none'; return; }
       timer = setTimeout(() => {
-        fetch('/reservar/socios/buscar?q=' + encodeURIComponent(v)).then(r => r.json()).then(arr => {
+        fetch('/partidos/socios/buscar?q=' + encodeURIComponent(v)).then(r => r.json()).then(arr => {
           if (!arr.length) { list.style.display = 'none'; return; }
           list.innerHTML = '';
           arr.forEach(s => {

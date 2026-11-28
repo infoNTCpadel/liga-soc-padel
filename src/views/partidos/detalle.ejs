@@ -1,0 +1,120 @@
+<style>
+.prow{position:relative}
+.plist{position:absolute;z-index:30;left:0;right:0;background:var(--card2);color:var(--txt);border:1px solid var(--line);border-radius:8px;max-height:11em;overflow:auto;box-shadow:0 8px 20px rgba(0,0,0,.35)}
+.plist>div{padding:.45em .6em;cursor:pointer}
+.plist>div:hover{background:#2b351f}
+.pill{display:inline-block;padding:.15em .7em;border-radius:999px;font-size:.85em;font-weight:700}
+.pill.open{background:#e9f7ef;color:#146c39}
+.pill.full{background:#f0f0f0;color:#666}
+.pcard{border-left:5px solid var(--lime);padding:1em 1.1em}
+.pcard.full{border-left-color:#999}
+.sharebox{display:flex;gap:.5em;flex-wrap:wrap}
+.sharebox input{flex:1;min-width:220px}
+</style>
+<h1>🎾 Partido abierto</h1>
+<% if (error) { %><div class="alert error"><%= error %></div><% } %>
+<% if (info) { %><div class="alert ok"><%= info %></div><% } %>
+<div class="card pcard <%= p.full ? 'full' : '' %>">
+  <h3 style="margin:.1em 0 .3em">📅 <%= p.fecha %> · 🕐 <%= p.start %>–<%= p.end %></h3>
+  <p>🎾 <%= p.court_name %><% if (p.range) { %> · Nivel <%= p.range %><% } %> ·
+    <span class="pill <%= p.full ? 'full' : 'open' %>"><%= p.full ? '🔴 Completo' : '🟢 ' + p.spots + (p.spots === 1 ? ' plaza libre' : ' plazas libres') %></span></p>
+  <h4>👥 Jugadores (<%= p.players.length %>/4)</h4>
+  <ul>
+    <% for (const x of p.players) { %><li><%= x.name %><%= x.is_guest ? ' <span class="mut">(invitado)</span>' : '' %><%= x.member_no === p.organizer_member_no ? ' <span class="mut">· organiza</span>' : '' %>
+      <% if (mine && x.member_no !== p.organizer_member_no) { %>
+      <form method="post" action="/partidos/<%= p.id %>/quitar-jugador" style="display:inline" onsubmit="return confirm('¿Quitar a <%= x.name %> del partido?')">
+        <input type="hidden" name="player_id" value="<%= x.id %>">
+        <button class="btn small ghost" type="submit" title="Quitar">✕</button>
+      </form><% } %></li><% } %>
+    <% for (let i = 0; i < p.spots; i++) { %><li class="mut">— plaza libre —</li><% } %>
+  </ul>
+  <% if (mine) { %>
+    <p class="mut">Es tu partido.</p>
+  <% } else if (!member) { %>
+    <a class="btn" href="/reservar/entrar?next=<%= encodeURIComponent('/partidos/' + p.share_code) %>">Entrar para apuntarme</a>
+  <% } else if (already) { %>
+    <p class="mut">Ya estás apuntado en este partido.</p>
+    <form method="post" action="/partidos/<%= p.id %>/salir" onsubmit="return confirm('¿Salir de este partido? La plaza volverá a quedar libre.')" style="display:inline">
+      <button class="btn small ghost" type="submit">Salir del partido</button>
+    </form>
+  <% } else if (!p.full) { %>
+    <form method="post" action="/partidos/<%= p.id %>/unirse" style="display:inline">
+      <button class="btn" type="submit">Apuntarme (<%= p.spots %> <%= p.spots === 1 ? 'plaza' : 'plazas' %>)</button>
+    </form>
+  <% } else { %>
+    <p class="mut">Partido completo.</p>
+  <% } %>
+</div>
+
+<div class="card">
+  <h3>🔗 Comparte este partido</h3>
+  <p class="mut">Pásale el enlace a quien quieras: al abrirlo verá el partido y podrá apuntarse.</p>
+  <div class="sharebox">
+    <input type="text" id="shareLink" readonly value="<%= shareUrl %>" onclick="this.select()">
+    <button class="btn small" type="button" onclick="navigator.clipboard.writeText(document.getElementById('shareLink').value).then(()=>{this.textContent='¡Copiado!';setTimeout(()=>this.textContent='Copiar enlace',2000);})">Copiar enlace</button>
+    <a class="btn small" href="<%= waUrl %>" target="_blank" rel="noopener">Compartir por WhatsApp</a>
+  </div>
+</div>
+
+<% if (mine && !p.full) { %>
+<div class="card">
+  <h3>➕ Añadir jugador</h3>
+  <form method="post" action="/partidos/<%= p.id %>/anadir-jugador">
+    <div class="field prow">
+      <input type="text" class="psearch" placeholder="Nombre, nº de socio o móvil…" autocomplete="off" style="width:100%;box-sizing:border-box">
+      <input type="hidden" name="p_name" class="pname">
+      <input type="hidden" name="p_member" class="pmember">
+      <div class="plist" style="display:none"></div>
+      <div class="pinfo mut" style="font-size:.85em;margin-top:.2em"></div>
+    </div>
+    <button class="btn small" type="submit">Añadir</button>
+  </form>
+</div>
+<% } %>
+<% if (mine) { %>
+<div class="card">
+  <form method="post" action="/partidos/<%= p.id %>/anular" onsubmit="return confirm('¿Anular todo el partido?')">
+    <button class="btn small danger" type="submit">Anular partido</button>
+  </form>
+</div>
+<% } %>
+<p><a class="btn ghost small" href="/partidos">← Volver a partidos abiertos</a></p>
+<script>
+(function(){
+  document.querySelectorAll('.prow').forEach(row => {
+    const input = row.querySelector('.psearch'), list = row.querySelector('.plist'),
+      hname = row.querySelector('.pname'), hmem = row.querySelector('.pmember'),
+      info = row.querySelector('.pinfo');
+    if (!input) return;
+    let timer = null;
+    const paint = () => {
+      const n = hname.value.trim(), m = hmem.value.trim();
+      info.innerHTML = !n ? '' : (m ? '<span class="pill">Socio ' + m + '</span>' : '<span class="pill inv">Invitado</span>');
+    };
+    input.addEventListener('input', () => {
+      hname.value = input.value.trim(); hmem.value = ''; paint();
+      clearTimeout(timer);
+      const v = input.value.trim();
+      if (v.length < 2) { list.style.display = 'none'; return; }
+      timer = setTimeout(() => {
+        fetch('/partidos/socios/buscar?q=' + encodeURIComponent(v)).then(r => r.json()).then(arr => {
+          if (!arr.length) { list.style.display = 'none'; return; }
+          list.innerHTML = '';
+          arr.forEach(s => {
+            const d = document.createElement('div');
+            d.textContent = s.name + ' · socio ' + s.member_no + (s.phone ? ' · ' + s.phone : '');
+            d.addEventListener('mousedown', () => {
+              hname.value = s.name; hmem.value = s.member_no;
+              input.value = s.name + ' (' + s.member_no + ')';
+              list.style.display = 'none'; paint();
+            });
+            list.appendChild(d);
+          });
+          list.style.display = '';
+        }).catch(() => { list.style.display = 'none'; });
+      }, 250);
+    });
+    input.addEventListener('blur', () => setTimeout(() => list.style.display = 'none', 200));
+  });
+})();
+</script>
