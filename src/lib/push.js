@@ -89,6 +89,34 @@ function getSubscriptions(member_no) {
   return pdb.prepare('SELECT * FROM push_subscriptions WHERE member_no = ?').all(member_no);
 }
 
+// ---- vista de admin: quién está suscrito y qué avisos se enviaron ----
+function listSubscribers() {
+  return pdb.prepare(
+    `SELECT m.member_no, m.name, m.level, COUNT(s.endpoint) AS devices,
+            MIN(s.created_at) AS since
+     FROM push_subscriptions s JOIN club_members m ON m.member_no = s.member_no
+     GROUP BY m.member_no ORDER BY m.name`).all();
+}
+function listQueue(limit = 100) {
+  const rows = pdb.prepare(
+    `SELECT q.*, m.name AS member_name,
+            p.date AS p_date, p.start_min AS p_start, p.organizer_name AS p_org
+     FROM push_queue q
+     JOIN club_members m ON m.member_no = q.member_no
+     LEFT JOIN partidos p ON p.id = q.partido_id
+     ORDER BY q.sent_at DESC, q.id DESC LIMIT ?`).all(limit);
+  return rows.map(r => ({
+    ...r,
+    p_time: r.p_start == null ? '' : String(Math.floor(r.p_start / 60)).padStart(2, '0') + ':' + String(r.p_start % 60).padStart(2, '0'),
+  }));
+}
+function queueStats() {
+  const rows = pdb.prepare("SELECT status, COUNT(*) c FROM push_queue GROUP BY status").all();
+  const stats = { sent: 0, accepted: 0, expired: 0, done: 0 };
+  for (const r of rows) if (r.status in stats) stats[r.status] = r.c;
+  return stats;
+}
+
 // ---- envío (con gancho para tests) ----
 let sender = null;
 function __setSender(fn) { sender = fn; }
@@ -187,6 +215,7 @@ function kick() {
 
 module.exports = {
   getVapidPublicKey, subscribe, unsubscribe, hasSubscription, countSubscribers,
+  listSubscribers, listQueue, queueStats,
   sendTo, payloadFor, candidates, tick, kick, onAccepted, markDone,
   pushEnabled, partidosPublic, waitMin, __setSender,
 };

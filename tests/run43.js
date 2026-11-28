@@ -90,7 +90,16 @@ Push.markDone(pid);
 tk = await Push.tick();
 ok(tk.sent === 0, 'tick: anulado no avisa');
 
-// ---- 4. bloqueo y partido ese día ----
+// ---- 4b. vista de admin: suscriptores y cola ----
+const subs = Push.listSubscribers();
+ok(subs.length === 5 && subs.some(s => s.member_no === 'M07'), 'admin: 5 suscriptores, incluye M07');
+const qrows = Push.listQueue(100);
+ok(qrows.some(q => q.member_no === 'M04' && q.status === 'accepted'), 'admin: la cola registra que M04 se apuntó');
+ok(qrows.some(q => q.member_no === 'M02' && q.status === 'expired'), 'admin: la cola registra el aviso caducado de M02');
+const st = Push.queueStats();
+ok(st.accepted >= 1 && st.expired >= 1, 'admin: contadores por estado');
+
+// ---- 5. bloqueo y partido ese día ----
 const pid2 = P.createPartido({ date: DAT, start_min: 1140, duration_min: 75, court_name: 'Pista 1', organizer_member_no: 'M01', players: [] }).id;
 metaDb.prepare('INSERT INTO member_blocks(blocker_member_no, blocked_member_no) VALUES(?, ?)').run('M01', 'M05');
 const before = sent.length;
@@ -180,6 +189,11 @@ try {
   ok(h.statusCode === 200 && h.text.includes('Avisos push'), 'HTTP: config muestra avisos push');
   h = await admin.req('POST', '/admin/reservas/config', { open: '09:00', close: '22:00', slot_durations: '75,60', days_ahead: '7', hold_min: '10', cancel_limit_h: '6', max_active_bookings: '2', guest_price: '', charge_presets: '', reminders_enabled: '0', reminder_hours: '3', partidos_public: '1', push_enabled: '1', push_wait_min: '45' });
   ok(h.statusCode === 200 && B.getConfig().push_wait_min === 45 && B.getConfig().push_enabled === '1', 'HTTP: config guarda push');
+  // vista de avisos en admin
+  h = await admin.req('GET', '/admin/reservas/avisos');
+  ok(h.statusCode === 200 && h.text.includes('Avisos push de partidos'), 'HTTP: vista de avisos');
+  ok(h.text.includes('Beto Mar') && h.text.includes('Gina Rey'), 'HTTP: suscriptores en la vista');
+  ok(h.text.includes('Se apuntó') && h.text.includes('Caducado'), 'HTTP: estados de la cola en la vista');
   srv.kill();
   console.log(fail === 0 ? `OK run43: ${pass} pruebas` : `FALLOS run43: ${fail}`);
   process.exit(fail ? 1 : 0);

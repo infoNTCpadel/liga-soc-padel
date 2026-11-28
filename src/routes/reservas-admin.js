@@ -318,6 +318,12 @@ router.post('/config', (req, res) => {
 });
 
 // ---- socios ----
+// ---- avisos push de partidos: suscriptores y cola de la cascada ----
+router.get('/avisos', (req, res) => {
+  res.renderPage('reservas-admin/avisos', {
+    queue: Push.listQueue(100), subscribers: Push.listSubscribers(), stats: Push.queueStats(),
+  });
+});
 router.get('/socios/buscar', (req, res) => {
   res.json(B.searchMembers(req.query.q || ''));
 });

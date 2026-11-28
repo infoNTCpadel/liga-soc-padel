@@ -1,0 +1,49 @@
+<h1>Reservas · Avisos push de partidos</h1>
+<p class="mut">Quién tiene los avisos activados y a quién se ha avisado de cada partido abierto. <a href="/admin/reservas/config">Configuración</a> · <a href="/partidos">Ver partidos</a></p>
+
+<div class="card">
+  <h3>Resumen</h3>
+  <p><strong><%= subscribers.length %></strong> <%= subscribers.length === 1 ? 'socio' : 'socios' %> con avisos activados ·
+  ⏳ <strong><%= stats.sent %></strong> esperando respuesta ·
+  ✅ <strong><%= stats.accepted %></strong> se apuntaron ·
+  ⌛ <strong><%= stats.expired %></strong> caducados</p>
+  <p class="mut">La cascada avisa de uno en uno a socios de nivel ±1 con avisos activados; cada aviso caduca a los minutos configurados y se avisa al siguiente. Solo corre con los partidos visibles para socios y los avisos activados.</p>
+</div>
+
+<div class="card">
+  <h3>Socios con avisos activados (<%= subscribers.length %>)</h3>
+  <% if (!subscribers.length) { %>
+  <p class="mut">Nadie tiene los avisos activados todavía.</p>
+  <% } else { %>
+  <table class="tbl">
+    <tr><th>Nº socio</th><th>Nombre</th><th>Nivel</th><th>Dispositivos</th><th>Desde</th></tr>
+    <% for (const s of subscribers) { %>
+    <tr>
+      <td><strong><%= s.member_no %></strong></td><td><%= s.name %></td>
+      <td><%= (s.level === null || s.level === undefined) ? '—' : s.level %></td>
+      <td><%= s.devices %></td><td><%= s.since ? s.since.slice(0, 16) : '—' %></td>
+    </tr>
+    <% } %>
+  </table>
+  <% } %>
+</div>
+
+<div class="card">
+  <h3>Últimos avisos (<%= queue.length %>)</h3>
+  <% if (!queue.length) { %>
+  <p class="mut">Aún no se ha enviado ningún aviso.</p>
+  <% } else { %>
+  <table class="tbl">
+    <tr><th>Enviado</th><th>Socio avisado</th><th>Partido</th><th>Estado</th><th>Caduca / resuelto</th></tr>
+    <% for (const q of queue) { %>
+    <tr>
+      <td><%= q.sent_at.slice(0, 16) %></td>
+      <td><strong><%= q.member_name %></strong> (<%= q.member_no %>)</td>
+      <td><% if (q.p_date) { %><%= q.p_date.slice(8, 10) %>/<%= q.p_date.slice(5, 7) %> <%= q.p_time %> · org. <%= q.p_org %><% } else { %>—<% } %></td>
+      <td><% if (q.status === 'sent') { %>⏳ Esperando<% } else if (q.status === 'accepted') { %>✅ Se apuntó<% } else if (q.status === 'expired') { %>⌛ Caducado<% } else { %>Terminado<% } %></td>
+      <td><%= q.status === 'sent' ? q.expires_at.slice(0, 16) : '—' %></td>
+    </tr>
+    <% } %>
+  </table>
+  <% } %>
+</div>
