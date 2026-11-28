@@ -69,9 +69,19 @@ function vapidDetails() {
 function subscribe(member_no, sub) {
   if (!sub || !sub.endpoint || !sub.keys || !sub.keys.p256dh || !sub.keys.auth)
     return { error: 'Suscripción no válida.' };
+  const hadNone = !hasSubscription(member_no);
   pdb.prepare(
     'INSERT OR REPLACE INTO push_subscriptions(member_no, endpoint, p256dh, auth) VALUES(?, ?, ?, ?)')
     .run(member_no, sub.endpoint, sub.keys.p256dh, sub.keys.auth);
+  if (hadNone) {
+    // El socio vuelve de cero (app reinstalada o suscripción caducada):
+    // se rearma la cascada para los partidos aún abiertos. Los avisos
+    // viejos, enviados a un aparato que ya no existe, no deben bloquear
+    // que se le vuelva a avisar de esos mismos partidos.
+    pdb.prepare(
+      `DELETE FROM push_queue WHERE member_no = ? AND status IN ('sent', 'expired')
+       AND partido_id IN (SELECT id FROM partidos WHERE status = 'open')`).run(member_no);
+  }
   return { ok: true };
 }
 function unsubscribe(member_no, endpoint) {

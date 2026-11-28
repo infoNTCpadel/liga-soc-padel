@@ -13,7 +13,7 @@ let pass = 0, fail = 0;
 const ok = (c, n) => { c ? pass++ : (fail++, console.log('FALLO:', n)); };
 
 const dayStr = (off) => { const d = new Date(Date.now() + off * 86400000); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-const TOM = dayStr(1), DAT = dayStr(2);
+const TOM = dayStr(1), DAT = dayStr(2), DAT2 = dayStr(3);
 const mk = (no, name, phone, level, pin) => {
   B.upsertMember(no, name, phone); B.setLevel(no, level); B.setPin(no, pin);
 };
@@ -99,8 +99,27 @@ ok(qrows.some(q => q.member_no === 'M02' && q.status === 'expired'), 'admin: la 
 const st = Push.queueStats();
 ok(st.accepted >= 1 && st.expired >= 1, 'admin: contadores por estado');
 
+// ---- 4c. reinstalación: re-suscribirse desde cero rearma la cascada ----
+mk('M08', 'Hugo Paz', '600000908', 4, '8888');
+ok(Push.subscribe('M08', fakeSub('m08')).ok, 'reinstalar: suscribir M08');
+const pidR = P.createPartido({ date: DAT, start_min: 1140, duration_min: 60, court_name: 'Pista 1', organizer_member_no: 'M01', players: [] }).id;
+let tkR = await Push.tick();
+ok(sent.some(s => s.endpoint === 'https://example.com/push/m08'), 'reinstalar: M08 avisado del partido');
+ok(Push.listQueue(100).some(q => q.member_no === 'M08'), 'reinstalar: aviso en la cola');
+// Un segundo aparato mientras sigue suscrito NO rearma (no duplicar avisos).
+ok(Push.subscribe('M08', fakeSub('m08b')).ok, 'reinstalar: segundo aparato');
+ok(Push.listQueue(100).some(q => q.member_no === 'M08'), 'reinstalar: con suscripción activa no se rearma');
+// La app se borra y se vuelve a crear: la suscripción vieja ya no vale.
+Push.unsubscribe('M08');
+ok(!Push.hasSubscription('M08'), 'reinstalar: sin suscripción tras borrar la app');
+ok(Push.subscribe('M08', fakeSub('m08c')).ok, 'reinstalar: re-suscribir desde cero');
+ok(!Push.listQueue(100).some(q => q.member_no === 'M08'), 'reinstalar: al volver de cero se borran sus avisos viejos');
+const nBefore = sent.length;
+tkR = await Push.tick();
+ok(sent.length > nBefore && sent.slice(nBefore).some(s => s.endpoint === 'https://example.com/push/m08c'), 'reinstalar: tras re-suscribirse se le vuelve a avisar');
+
 // ---- 5. bloqueo y partido ese día ----
-const pid2 = P.createPartido({ date: DAT, start_min: 1140, duration_min: 75, court_name: 'Pista 1', organizer_member_no: 'M01', players: [] }).id;
+const pid2 = P.createPartido({ date: DAT2, start_min: 1140, duration_min: 75, court_name: 'Pista 1', organizer_member_no: 'M01', players: [] }).id;
 metaDb.prepare('INSERT INTO member_blocks(blocker_member_no, blocked_member_no) VALUES(?, ?)').run('M01', 'M05');
 const before = sent.length;
 tk = await Push.tick();
@@ -108,8 +127,8 @@ const newEps = sent.slice(before).map(s => s.endpoint);
 ok(!newEps.includes('https://example.com/push/m05'), 'tick: bloqueada no avisada');
 ok(newEps.includes('https://example.com/push/m02') && newEps.includes('https://example.com/push/m04'), 'tick: los demás sí');
 // M02 tiene partido ese día (organiza uno): no se le avisa para el de M01.
-P.createPartido({ date: DAT, start_min: 1200, duration_min: 60, court_name: 'Pista 2', organizer_member_no: 'M02', players: [] });
-const pid3 = P.createPartido({ date: DAT, start_min: 1080, duration_min: 60, court_name: 'Pista 1', organizer_member_no: 'M03', players: [] }).id;
+P.createPartido({ date: DAT2, start_min: 1200, duration_min: 60, court_name: 'Pista 2', organizer_member_no: 'M02', players: [] });
+const pid3 = P.createPartido({ date: DAT2, start_min: 1080, duration_min: 60, court_name: 'Pista 1', organizer_member_no: 'M03', players: [] }).id;
 const b3 = sent.length;
 tk = await Push.tick();
 ok(!sent.slice(b3).some(s => s.endpoint === 'https://example.com/push/m02'), 'tick: con partido ese día no se avisa');
@@ -164,7 +183,7 @@ try {
   h = await cli.req('GET', '/icon-192.png');
   ok(h.statusCode === 200, 'PWA: icono 192');
   h = await cli.req('GET', '/partidos-push.js');
-  ok(h.statusCode === 200 && h.text.includes('pushManager'), 'PWA: script del cliente');
+  ok(h.statusCode === 200 && h.text.includes('pushManager') && h.text.includes('getSubscription'), 'PWA: script del cliente (reconcilia suscripción del aparato)');
   // socio M02: vapid-key, estado, desactivar, suscribir
   await cli.req('POST', '/reservar/entrar', { member_no: 'M02', pin: '2222', next: '/reservar/mis' });
   h = await cli.req('GET', '/partidos/push/vapid-key');
