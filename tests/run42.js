@@ -54,11 +54,11 @@ ok(r.error, 'crear: duración no válida → error');
 r = P.createPartido({ date: dayStr(40), start_min: 1140, duration_min: 75, court_name: 'Pista 1', organizer_member_no: 'M02', players: [] });
 ok(r.error, 'crear: más de 30 días → error');
 
-// ---- 3. lista y nivel ----
+// ---- 3. lista y nivel: ver es para todos; el nivel solo limita apuntarse ----
 let list = P.listPartidos(null);
 ok(list.some(x => x.id === openId), 'lista pública: ve el partido');
 list = P.listPartidos({ member_no: 'M03', level: 6 });
-ok(!list.some(x => x.id === openId), 'lista: nivel 6 no ve el partido de nivel 4');
+ok(list.some(x => x.id === openId), 'lista: nivel 6 también lo ve (ver es para todos)');
 list = P.listPartidos({ member_no: 'M02', level: 4.5 });
 ok(list.some(x => x.id === openId), 'lista: nivel 4.5 sí lo ve');
 
@@ -98,6 +98,24 @@ r = P.cancelPartido(openId, 'M01');
 ok(r.ok && P.getPartido(openId).status === 'cancelled', 'anular: la organizadora lo anula');
 ok(!P.listPartidos(null).some(x => x.id === openId), 'anular: ya no sale en la lista');
 
+// ---- 4b. listas negras mutuas (tabla member_blocks, la de «Mis datos») ----
+const blk = P.createPartido({ date: TOM, start_min: 1200, duration_min: 60, court_name: 'Pista 2', organizer_member_no: 'M01', players: [] });
+ok(blk.id, 'bloqueo: partido de M01 para probar');
+metaDb.prepare('INSERT INTO member_blocks(blocker_member_no, blocked_member_no) VALUES(?, ?)').run('M01', 'M03');
+ok(P.isBlockedBetween('M01', 'M03') && P.isBlockedBetween('M03', 'M01'), 'bloqueo: mutuo en los dos sentidos');
+ok(!P.listPartidos({ member_no: 'M03', level: 6 }).some(x => x.id === blk.id), 'bloqueo: M03 no ve el partido de M01');
+ok(P.listPartidos({ member_no: 'M01', level: 4 }).some(x => x.id === blk.id), 'bloqueo: M01 sí ve el suyo');
+r = P.joinPartido(blk.id, P.getMember('M03'));
+ok(r.error && r.error.includes('No puedes apuntarte'), 'bloqueo: unirse denegado');
+r = P.addPlayer(blk.id, 'M01', { name: 'Celia Ruiz', member_no: 'M03' });
+ok(r.error, 'bloqueo: añadir denegado');
+const blk2 = P.createPartido({ date: TOM, start_min: 1140, duration_min: 75, court_name: 'Pista 1', organizer_member_no: 'M02', players: [] });
+ok(blk2.id, 'bloqueo: partido de M02 para probar el otro sentido');
+metaDb.prepare('INSERT INTO member_blocks(blocker_member_no, blocked_member_no) VALUES(?, ?)').run('M02', 'M01');
+ok(!P.listPartidos({ member_no: 'M01', level: 4 }).some(x => x.id === blk2.id), 'bloqueo: M01 no ve el de M02 (lo bloqueó él)');
+ok(P.listPartidos({ member_no: 'M02', level: 4.5 }).some(x => x.id === blk2.id), 'bloqueo: M02 sí ve el suyo');
+P.cancelPartido(blk.id, 'M01'); P.cancelPartido(blk2.id, 'M02');
+
 // ---- 5. vistas ----
 const p2 = P.createPartido({ date: TOM, start_min: 1140, duration_min: 75, court_name: 'Pista 1', organizer_member_no: 'M01', players: [{ name: 'Beto Mar', member_no: 'M02' }] });
 const listForView = P.listPartidos(null);
@@ -126,12 +144,21 @@ ok(!nuevoHtml.includes('reservar/socios/buscar') && nuevoHtml.includes('partidos
 const det = P.getPartido(p2.id);
 const detHtml = ejs.render(fs.readFileSync('src/views/partidos/detalle.ejs', 'utf8'), {
   p: det, member: P.getMember('M02'), mine: false, already: true,
+  levelOk: true,
   shareUrl: 'http://x/partidos/' + det.share_code,
   waUrl: 'https://wa.me/?text=hola',
   error: null, info: null, filename: 'src/views/partidos/detalle.ejs',
 });
 ok(detHtml.includes('Copiar enlace') && detHtml.includes('wa.me') && detHtml.includes('Salir del partido'), 'detalle: compartir + WhatsApp + salir');
 ok(detHtml.includes('http://x/partidos/' + det.share_code), 'detalle: campo con el enlace para compartir');
+const detHtmlNoLevel = ejs.render(fs.readFileSync('src/views/partidos/detalle.ejs', 'utf8'), {
+  p: det, member: P.getMember('M03'), mine: false, already: false,
+  levelOk: false,
+  shareUrl: 'http://x/partidos/' + det.share_code,
+  waUrl: 'https://wa.me/?text=hola',
+  error: null, info: null, filename: 'src/views/partidos/detalle.ejs',
+});
+ok(!detHtmlNoLevel.includes('Apuntarme') && detHtmlNoLevel.includes('no te puedes apuntar'), 'detalle: fuera de nivel → aviso en vez de botón');
 
 // ---- 6. HTTP: puerta y flujos ----
 const { spawn } = require('child_process');
@@ -182,6 +209,11 @@ srv.on('error', e => { console.log('FALLO: no arranca', e.message); process.exit
   h = await socio.req('GET', '/partidos');
   ok(h.statusCode === 200 && h.text.includes('Partidos abiertos'), 'puerta on: socio ve la lista');
   ok(h.text.includes('Cambiar de socio') && h.text.includes('<details'), 'lista HTTP: cambiar de socio + Mis partidos oculto');
+  // detalle bloqueado: M03 no puede abrir el partido de M01 (M01 la bloqueó)
+  const socio3 = makeClient();
+  await socio3.req('POST', '/reservar/entrar', { member_no: 'M03', pin: '3333', next: '/reservar/mis' });
+  h = await socio3.req('GET', '/partidos/' + p2.share_code);
+  ok(h.statusCode === 302 && h.location === '/partidos', 'detalle HTTP: bloqueado → a la lista');
   // cambiar de socio: entrar estando dentro ya no rebota
   h = await socio.req('GET', '/reservar/entrar?next=/partidos');
   ok(h.statusCode === 200 && h.text.includes('Sesión actual'), 'entrar estando dentro: muestra el formulario con aviso');

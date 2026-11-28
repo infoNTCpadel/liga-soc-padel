@@ -124,8 +124,21 @@ function getPartido(idOrCode) {
     : pdb.prepare('SELECT * FROM partidos WHERE share_code = ?').get(s.toUpperCase());
   return withPlayers(row);
 }
-// ¿Puede viewer ver el partido? Sin login, sí; con login, nivel ±1.
-function visibleTo(p, viewer) {
+// ---- listas negras (tabla member_blocks, la misma que en «Mis datos») ----
+// Mutua (decisión 23-nov): si uno bloqueó al otro, en ningún sentido se
+// ven los partidos del otro ni se pueden apuntar.
+function isBlockedBetween(a, b) {
+  if (!a || !b || a === b) return false;
+  return !!pdb.prepare(
+    `SELECT 1 FROM member_blocks
+     WHERE (blocker_member_no = ? AND blocked_member_no = ?)
+        OR (blocker_member_no = ? AND blocked_member_no = ?)`).get(a, b, b, a);
+}
+// ¿Puede viewer ver el partido? Todos: anónimos y socios ven todos los
+// partidos abiertos. El nivel (±1) y el bloqueo solo limitan APUNTARSE,
+// no ver: así el enlace para compartir funciona y no hay incoherencia
+// entre entrar y no entrar.
+function levelOk(p, viewer) {
   if (!viewer) return true;
   if (viewer.level === null || viewer.level === undefined) return true;
   if (p.level === null || p.level === undefined) return true;
@@ -134,7 +147,8 @@ function visibleTo(p, viewer) {
 function listPartidos(viewer) {
   const rows = pdb.prepare(
     `SELECT * FROM partidos WHERE status = 'open' AND date >= ? ORDER BY date, start_min`).all(todayStr());
-  return rows.map(withPlayers).filter(p => visibleTo(p, viewer));
+  return rows.map(withPlayers)
+    .filter(p => !viewer || !isBlockedBetween(p.organizer_member_no, viewer.member_no));
 }
 function myPartidos(member_no) {
   const rows = pdb.prepare(
@@ -235,13 +249,14 @@ function createPartido({ date, start_min, duration_min, court_name, organizer_me
   insertPlayers(id, norm.players);
   return { id, share_code: code };
 }
-// Apuntarse por libre (desde la lista o el enlace): nivel ±1 y 1/día.
+// Apuntarse por libre (desde la lista o el enlace): lista negra mutua y nivel ±1.
 function joinPartido(id, member) {
   const p = getPartido(id);
   if (!p || p.status === 'cancelled') return { error: 'Ese partido ya no está disponible.' };
   if (p.status !== 'open') return { error: 'Ese partido ya está completo.' };
   if (p.organizer_member_no === member.member_no) return { error: 'Es tu propio partido.' };
-  if (!visibleTo(p, member)) return { error: 'Este partido es de otro nivel (±1).' };
+  if (isBlockedBetween(p.organizer_member_no, member.member_no)) return { error: 'No puedes apuntarte a este partido.' };
+  if (!levelOk(p, member)) return { error: 'Este partido es de otro nivel (±1).' };
   if (p.players.some(x => x.member_no === member.member_no)) return { error: 'Ya estás apuntado en este partido.' };
   if (memberDayPartido(p.date, member.member_no))
     return { error: 'Ya tienes un partido ese día: solo se permite uno por día.' };
@@ -282,6 +297,8 @@ function addPlayer(id, organizer_member_no, { name, member_no }) {
   if (!extra.name) return { error: 'Indica el nombre del jugador.' };
   if (p.players.some(x => x.member_no === extra.member_no && extra.member_no) || p.players.some(x => x.name.toLowerCase() === extra.name.toLowerCase()))
     return { error: 'Ese jugador ya está en el partido.' };
+  if (extra.member_no && isBlockedBetween(p.organizer_member_no, extra.member_no))
+    return { error: 'No puedes añadir a ese jugador a este partido.' };
   if (extra.member_no && memberDayPartido(p.date, extra.member_no))
     return { error: extra.name + ' ya tiene un partido ese día.' };
   pdb.prepare('INSERT INTO partido_players(partido_id, name, member_no, is_guest) VALUES(?, ?, ?, ?)')
@@ -316,7 +333,7 @@ function cancelPartido(id, organizer_member_no) {
 
 module.exports = {
   minToStr, strToMin, todayStr, addDays, weekdayName, fmtFecha, fmtLevel, levelRangeText,
-  getMember, searchMembers, getPartido, visibleTo, listPartidos, myPartidos, memberDayPartido,
+  getMember, searchMembers, getPartido, levelOk, isBlockedBetween, listPartidos, myPartidos, memberDayPartido,
   createPartido, joinPartido, leavePartido, addPlayer, removePlayer, cancelPartido,
   partidosPublic, DURATIONS, DAYS_AHEAD,
 };

@@ -47,7 +47,7 @@ details.mine summary{cursor:pointer;font-weight:700;padding:.5em 0}
 <div class="card" style="padding-top:.2em;padding-bottom:.2em">
   <% for (const p of d.matches) { %>
   <div class="mrow drow">
-    <span class="mline">🕐 <%= p.start %>–<%= p.end %> · 🎾 <%= p.court_name %><% if (p.range) { %> · Nivel <%= p.range %><% } %>
+    <span class="mline">🕐 <%= p.start %>–<%= p.end %> · 🎾 <%= p.court_name %><% if (p.range) { %> · Nivel <%= p.range %><% } %><% if (member && p.level != null && member.level != null && Math.abs(p.level - member.level) > 1) { %> · <span class="mut">fuera de tu nivel</span><% } %>
       <span class="pill open">🟢 <%= p.spots %> <%= p.spots === 1 ? 'plaza libre' : 'plazas libres' %></span><br>
       <span class="mut" style="font-size:.9em">Organiza: <strong><%= p.organizer_name %></strong><% if (member) { %> · 👥 <%= p.players.map(x => x.name + (x.is_guest ? ' (inv.)' : '')).join(' · ') %><% } %></span></span>
     <span class="macts"><a class="btn small" href="/partidos/<%= p.share_code %>">Ver</a></span>

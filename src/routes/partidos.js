@@ -112,10 +112,10 @@ router.get('/:idOrCode', gatePartidos, (req, res) => {
   const member = me(req);
   const p = P.getPartido(req.params.idOrCode);
   if (!p || p.status === 'cancelled') return res.redirect('/partidos');
-  const viewer = member ? { member_no: member.member_no, level: member.level } : null;
-  if (!P.visibleTo(p, viewer) && !(member && p.organizer_member_no === member.member_no)
-    && !(member && p.players.some(x => x.member_no === member.member_no)))
+  // Lista negra mutua: el partido no existe para esa persona.
+  if (member && P.isBlockedBetween(p.organizer_member_no, member.member_no))
     return res.redirect('/partidos');
+  const viewer = member ? { member_no: member.member_no, level: member.level } : null;
   const mine = member && p.organizer_member_no === member.member_no;
   const already = member && p.players.some(x => x.member_no === member.member_no);
   const url = shareUrl(req, p);
@@ -124,6 +124,7 @@ router.get('/:idOrCode', gatePartidos, (req, res) => {
     + ' — quedan ' + p.spots + (p.spots === 1 ? ' plaza' : ' plazas') + ': ' + url;
   res.renderPage('partidos/detalle', {
     p, member, mine, already,
+    levelOk: P.levelOk(p, viewer),
     shareUrl: url,
     waUrl: 'https://wa.me/?text=' + encodeURIComponent(waText),
     error: req.query.err || null, info: req.query.ok || null,

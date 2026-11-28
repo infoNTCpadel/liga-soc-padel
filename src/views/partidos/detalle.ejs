@@ -38,9 +38,13 @@
       <button class="btn small ghost" type="submit">Salir del partido</button>
     </form>
   <% } else if (!p.full) { %>
+    <% if (levelOk) { %>
     <form method="post" action="/partidos/<%= p.id %>/unirse" style="display:inline">
       <button class="btn" type="submit">Apuntarme (<%= p.spots %> <%= p.spots === 1 ? 'plaza' : 'plazas' %>)</button>
     </form>
+    <% } else { %>
+    <p class="mut">Este partido es de nivel <%= p.range %> y tu nivel es <%= member.level %>: no te puedes apuntar, pero puedes compartirlo con alguien de ese nivel.</p>
+    <% } %>
   <% } else { %>
     <p class="mut">Partido completo.</p>
   <% } %>
