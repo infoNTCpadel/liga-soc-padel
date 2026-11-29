@@ -8,22 +8,23 @@ details.mine summary{cursor:pointer;font-weight:700;padding:.5em 0}
 .dayhead{margin:1em 0 .4em;font-size:1.05em}
 .drow{padding:.55em 0;border-bottom:1px solid var(--line)}
 .drow:last-child{border-bottom:0}
+.toolbar{display:flex;flex-wrap:wrap;gap:.4em .8em;align-items:center;justify-content:space-between}
 </style>
 <h1>🎾 Partidos abiertos</h1>
-<p class="mut">Partidos con plazas libres para apuntarte. Solo ves los de tu nivel (±1). Sin reserva de pista: el partido es el partido.</p>
+<p class="mut">Partidos con plazas libres. Los ves todos; para apuntarte, tu nivel a ±1 del partido. Sin reserva de pista: el partido es el partido.</p>
 <% if (error) { %><div class="alert error"><%= error %></div><% } %>
 <% if (info) { %><div class="alert ok"><%= info %></div><% } %>
 <% if (member) { %>
-<p>👤 Entrado como <strong><%= member.name %></strong> (socio <%= member.member_no %>) · <a href="/reservar/entrar?next=/partidos">Cambiar de socio</a></p>
-<div class="card">
-  <button class="btn small" id="pushBtn" type="button">🔔 Activar avisos de partidos</button>
-  <span class="mut" id="pushHint" style="margin-left:.6em">Te avisamos cuando haya un partido de tu nivel con plazas.</span>
+<div class="card toolbar">
+  <span>👤 <strong><%= member.name %></strong> (<%= member.member_no %>) · <a href="/reservar/entrar?next=/partidos">Cambiar de socio</a></span>
+  <button class="btn small" id="pushBtn" type="button">🔔 Activar avisos</button>
 </div>
+<p class="mut" id="pushHint" style="margin:.3em 0 0;font-size:.9em"></p>
 <script src="/partidos-push.js"></script>
 <% } %>
-<div class="card">
+<div class="card toolbar">
   <a class="btn" href="/partidos/nuevo">+ Crear partido abierto</a>
-  <span class="mut" style="margin-left:.8em">
+  <span class="mut">
     <a href="/partidos?dia=hoy" class="<%= dia === 'hoy' ? 'on' : '' %>">Hoy</a> ·
     <a href="/partidos?dia=manana" class="<%= dia === 'manana' ? 'on' : '' %>">Mañana</a> ·
     <a href="/partidos?dia=semana" class="<%= dia === 'semana' ? 'on' : '' %>">Esta semana</a> ·

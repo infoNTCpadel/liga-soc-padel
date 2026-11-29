@@ -134,6 +134,8 @@ ok(listaHtml.includes('🎾 Partidos abiertos') && listaHtml.includes('📅') &&
 ok(listaHtml.includes('<details') && listaHtml.includes('Mis partidos'), 'lista: Mis partidos oculto en desplegable');
 ok(listaHtml.includes('Cambiar de socio') && listaHtml.includes('/reservar/entrar?next=/partidos'), 'lista: cambiar de socio visible');
 ok(!listaHtml.includes('pcard'), 'lista: sin tarjetas grandes, filas compactas');
+ok(listaHtml.includes('toolbar') && !listaHtml.includes('Entrado como'), 'lista: parte superior compacta (sesión y avisos en una barra)');
+ok(listaHtml.includes('Los ves todos; para apuntarte, tu nivel a ±1'), 'lista: texto de nivel correcto (ver es para todos)');
 ok(listaHtml.includes('/partidos/' + p2.share_code), 'lista: enlaza por código para compartir');
 const nuevoHtml = ejs.render(fs.readFileSync('src/views/partidos/nuevo.ejs', 'utf8'), {
   member: P.getMember('M01'), courts: [{ id: 1, name: 'Pista 1' }], date: TOM, durations: P.DURATIONS,
@@ -220,7 +222,7 @@ srv.on('error', e => { console.log('FALLO: no arranca', e.message); process.exit
   h = await socio.req('POST', '/reservar/entrar', { member_no: 'M04', pin: '4444', next: '/partidos' });
   ok(h.statusCode === 302 && h.location === '/partidos', 'cambiar de socio: entrar con otro código');
   h = await socio.req('GET', '/partidos');
-  ok(h.text.includes('Entrado como <strong>Dani Gil</strong>'), 'cambiar de socio: ya es Dani');
+  ok(h.text.includes('<strong>Dani Gil</strong> (M04)'), 'cambiar de socio: ya es Dani');
   h = await socio.req('GET', '/reservar/salir?next=/partidos');
   ok(h.statusCode === 302 && h.location === '/reservar/entrar?next=%2Fpartidos', 'salir con next: va al login con vuelta a partidos');
   // volver a entrar como M02 para seguir

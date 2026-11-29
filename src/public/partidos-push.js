@@ -18,7 +18,7 @@
     return reg ? reg.pushManager.getSubscription() : null;
   }
   function setBtn(subscribed) {
-    btn.textContent = subscribed ? '🔕 Desactivar avisos de partidos' : '🔔 Activar avisos de partidos';
+    btn.textContent = subscribed ? '🔕 Desactivar avisos' : '🔔 Activar avisos';
     btn.dataset.sub = subscribed ? '1' : '0';
   }
   async function refresh() {
