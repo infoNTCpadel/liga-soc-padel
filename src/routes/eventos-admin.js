@@ -85,7 +85,7 @@ router.get('/:id', (req, res) => {
   res.renderPage('eventos-admin/detalle', {
     ev, inscritos, parejas, cobrado, pendiente, left: E.spotsLeft(ev), formats: E.FORMATS, modes: E.MODES,
     statuses: E.STATUSES, modeName: E.modeName, statusName: E.statusName, eur: E.eur,
-    hasDualPrice: E.hasDualPrice(ev), error: req.query.error || null,
+    hasDualPrice: E.hasDualPrice(ev), notesMax: E.NOTES_MAX, error: req.query.error || null,
   });
 });
 
@@ -141,6 +141,11 @@ router.post('/:id/inscripcion/:iid/pagado', (req, res) => {
 // Corregir tipo del inscrito: socio ↔ no socio (recalcula su precio)
 router.post('/:id/inscripcion/:iid/tipo', (req, res) => {
   E.setInscriptionMemberType(req.params.id, req.params.iid, req.body.member === '1');
+  res.redirect('/admin/eventos/' + req.params.id);
+});
+// Observación corta de un inscrito (la misma que usa Recepción)
+router.post('/:id/inscripcion/:iid/notas', (req, res) => {
+  E.setNotes(req.params.iid, req.body.notes || '');
   res.redirect('/admin/eventos/' + req.params.id);
 });
 router.post('/:id/inscripcion/:iid/eliminar', (req, res) => {

@@ -1,0 +1,30 @@
+<h1>Eventos</h1>
+<p class="mut small">Control de cobros y observaciones. Los eventos se crean y se editan desde el panel de administración.</p>
+
+<h2>Próximos y en curso</h2>
+<% if (!active.length) { %><p class="mut">No hay eventos activos.</p><% } else { %>
+<div class="grid c2">
+  <% for (const ev of active) { %>
+  <div class="card">
+    <h3><a href="/recepcion/eventos/<%= ev.id %>"><%= ev.name %></a></h3>
+    <p class="small">📅 <%= ev.event_date %><%= ev.event_time ? ' · ' + ev.event_time : '' %> · <span class="badge <%= ev.status === 'abierta' ? 'ok' : '' %>"><%= statusName(ev.status) %></span></p>
+    <p class="small">Inscritos: <strong><%= ev.inscritos %></strong> · 💶 Cobrado: <strong><%= eur(ev.cobrado) %></strong> · Pendiente: <strong><%= eur(ev.pendiente) %></strong></p>
+    <p><a class="btn small" href="/recepcion/eventos/<%= ev.id %>">Control de cobros →</a></p>
+  </div>
+  <% } %>
+</div>
+<% } %>
+
+<% if (finished.length) { %>
+<h2>Finalizados</h2>
+<div class="grid c2">
+  <% for (const ev of finished) { %>
+  <div class="card">
+    <h3><a href="/recepcion/eventos/<%= ev.id %>"><%= ev.name %></a> <span class="badge"><%= statusName(ev.status) %></span></h3>
+    <p class="small">📅 <%= ev.event_date %><%= ev.event_time ? ' · ' + ev.event_time : '' %></p>
+    <p class="small">Inscritos: <strong><%= ev.inscritos %></strong> · 💶 Cobrado: <strong><%= eur(ev.cobrado) %></strong> · Pendiente: <strong><%= eur(ev.pendiente) %></strong></p>
+    <p><a class="btn small" href="/recepcion/eventos/<%= ev.id %>">Control de cobros →</a></p>
+  </div>
+  <% } %>
+</div>
+<% } %>

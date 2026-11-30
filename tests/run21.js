@@ -125,18 +125,18 @@ srv.on('error', e => { console.log('FALLO: no arranca', e.message); process.exit
   // añadir jugador vía panel (admin)
   h = await c.req('POST', '/admin/reservas/reservas/' + bid3 + '/anadir-jugador', { name: 'Compa Nero', member_no: '602' }, true);
   ok(h.statusCode === 200 && h.json && h.json.ok && h.json.booking.players.some(p => p.member_no === '602'), 'HTTP admin: anadir-jugador añade al socio (' + h.text.slice(0, 60) + ')');
-  // añadir invitado vía recepción (la sesión admin vale)
-  h = await c.req('POST', '/recepcion/reservas/' + bid3 + '/anadir-jugador', { name: 'Invitado Web', member_no: '' }, true);
-  ok(h.statusCode === 200 && h.json && h.json.ok && h.json.booking.players.some(p => p.is_guest === 1), 'HTTP recepción: anadir-jugador añade invitado');
+  // añadir invitado vía admin (las rutas de recepción ya no existen: Reservas fuera de Recepción)
+  h = await c.req('POST', '/admin/reservas/reservas/' + bid3 + '/anadir-jugador', { name: 'Invitado Web', member_no: '' }, true);
+  ok(h.statusCode === 200 && h.json && h.json.ok && h.json.booking.players.some(p => p.is_guest === 1), 'HTTP admin: anadir-jugador añade invitado');
   ok(h.json.booking.payment_status === 'pending', 'HTTP: con invitado el pago queda pendiente');
   // marcar pagado vía panel
-  h = await c.req('POST', '/recepcion/reservas/' + bid3 + '/pago', { paid: '1', json: '1' }, true);
+  h = await c.req('POST', '/admin/reservas/reservas/' + bid3 + '/pago', { paid: '1', json: '1' }, true);
   ok(h.statusCode === 200 && h.json && h.json.payment_status === 'paid', 'HTTP: pago json → paid');
   // añadir otro jugador NO revierte el pagado
-  h = await c.req('POST', '/recepcion/reservas/' + bid3 + '/anadir-jugador', { name: 'Cuarto Socio', member_no: '604' }, true);
+  h = await c.req('POST', '/admin/reservas/reservas/' + bid3 + '/anadir-jugador', { name: 'Cuarto Socio', member_no: '604' }, true);
   ok(h.json.ok && h.json.booking.payment_status === 'paid', 'HTTP: añadir jugador mantiene el pagado');
   // duplicado vía HTTP
-  h = await c.req('POST', '/recepcion/reservas/' + bid3 + '/anadir-jugador', { name: 'Cuarto Socio', member_no: '604' }, true);
+  h = await c.req('POST', '/admin/reservas/reservas/' + bid3 + '/anadir-jugador', { name: 'Cuarto Socio', member_no: '604' }, true);
   ok(h.json && !h.json.ok && h.json.error.includes('ya está'), 'HTTP: duplicado → error JSON');
   srv.kill();
   console.log(fail === 0 ? `OK run21: ${pass} pruebas` : `FALLOS run21: ${fail}`);

@@ -27,7 +27,7 @@
   </p>
   <% if (!inscritos.length) { %><p class="mut">Sin inscritos todavía.</p><% } else { %>
   <div class="tblwrap"><table class="tbl">
-    <tr><th></th><th>Nombre</th><th>Pareja</th><th>Teléfono</th><th>Nivel</th><th>Nº socio</th><th>Precio</th><th>Pagado</th><th></th><th></th></tr>
+    <tr><th></th><th>Nombre</th><th>Pareja</th><th>Teléfono</th><th>Nivel</th><th>Nº socio</th><th>Precio</th><th>Pagado</th><th>Observación</th><th></th><th></th></tr>
     <% for (const r of inscritos) { %>
     <tr>
       <td><% if (!r.partner) { %><input type="checkbox" name="sel" value="<%= r.id %>" form="f-emparejar" title="Seleccionar para emparejar"><% } %></td>
@@ -54,6 +54,12 @@
         <form method="post" action="/admin/eventos/<%= ev.id %>/inscripcion/<%= r.id %>/pagado" style="display:inline">
           <input type="hidden" name="paid" value="<%= r.paid ? '0' : '1' %>">
           <button class="btn small <%= r.paid ? '' : 'ghost' %>" type="submit"><%= r.paid ? '● cobrado' : '○ pdte.' %></button>
+        </form>
+      </td>
+      <td>
+        <form method="post" action="/admin/eventos/<%= ev.id %>/inscripcion/<%= r.id %>/notas">
+          <textarea name="notes" rows="2" maxlength="<%= notesMax %>" placeholder="Observación corta" style="width:150px"><%= r.notes || '' %></textarea>
+          <button class="btn small ghost" type="submit">Guardar</button>
         </form>
       </td>
       <td><% if (r.wa) { %><a class="btn small ghost" href="<%= r.wa %>" target="_blank" rel="noopener">WhatsApp</a><% } %></td>

@@ -180,20 +180,25 @@ const TOM = dayStr(1), D3 = dayStr(3), D4 = dayStr(4), D5 = dayStr(5), D6 = dayS
   ok(r.statusCode === 302, 'admin completa jugadores');
   ok(bbq('SELECT payment_status FROM bookings WHERE id = ?', bidA)[0].payment_status === 'pending', 'admin: invitado añadido → pago pendiente');
   await recep.req('POST', '/recepcion/login', { password: 'recep123' });
+  // Reservas fuera de Recepción (2026-11-30): enlace quitado y acceso bloqueado
   r = await recep.req('GET', '/recepcion/reservas/nueva?date=' + D6 + '&court=2&desde=480');
-  ok(r.statusCode === 200 && r.text.includes('Titular'), 'recepción: formulario de nueva reserva');
+  ok(r.statusCode === 302 && r.location === '/recepcion', 'recepción: nueva reserva redirige');
   r = await recep.req('POST', '/recepcion/reservas/nueva', { court_id: '2', date: D6, desde: '480', start_min: '480', duration_min: '75',
     titular_member_no: '1001', p1_name: '', p1_member: '', p2_name: '', p2_member: '', p3_name: '', p3_member: '' });
-  ok(r.statusCode === 302 && r.location.includes('/recepcion/reservas'), 'recepción crea la reserva');
+  ok(r.statusCode === 302 && r.location === '/recepcion', 'recepción: crear reserva bloqueado');
   r = await recep.req('GET', '/recepcion/reservas?date=' + D6);
-  ok(r.statusCode === 200 && r.text.includes('Socio Uno'), 'recepción ve la reserva creada');
+  ok(r.statusCode === 302 && r.location === '/recepcion', 'recepción: ver reservas bloqueado');
+  // La reserva para el tope de 1001 la crea el admin (recepción ya no crea reservas)
+  r = await admin.req('POST', '/admin/reservas/nueva', { court_id: '2', date: D6, desde: '480', start_min: '480', duration_min: '75',
+    titular_member_no: '1001', p1_name: '', p1_member: '', p2_name: '', p2_member: '', p3_name: '', p3_member: '' });
+  ok(r.statusCode === 302 && r.location.includes('/admin/reservas/dia'), 'admin crea la reserva del tope');
   // El tope es 2 reservas activas: 1001 anula las suyas para los siguientes tests
   const b1400 = bbq("SELECT id FROM bookings WHERE titular_member_no = '1001' AND date = ? AND start_min = 840 AND status = 'active'", D4)[0].id;
   const bRecep = bbq("SELECT id FROM bookings WHERE titular_member_no = '1001' AND date = ? AND start_min = 480 AND status = 'active'", D6)[0].id;
   r = await pub.req('POST', '/reservar/anular', { booking_id: b1400 });
   ok(r.statusCode === 200 && r.text.includes('Reserva anulada'), '1001 anula la de las 14:00');
   r = await pub.req('POST', '/reservar/anular', { booking_id: bRecep });
-  ok(r.statusCode === 200 && r.text.includes('Reserva anulada'), '1001 anula la creada por recepción');
+  ok(r.statusCode === 200 && r.text.includes('Reserva anulada'), '1001 anula la creada por admin');
 
   // 10. Restablecer PIN desde admin
   r = await admin.req('POST', '/admin/reservas/socios/pin', { member_no: '1002' });
@@ -207,12 +212,12 @@ const TOM = dayStr(1), D3 = dayStr(3), D4 = dayStr(4), D5 = dayStr(5), D6 = dayS
   r = await pub3.req('POST', '/reservar/datos/telefono', { phone: '600999888', email: 'dos@example.com' });
   ok(r.statusCode === 200 && r.text.includes('Datos actualizados'), 'el socio cambia teléfono y email');
 
-  // 11. Recepción: pagos y cargos (con el flujo nuevo)
-  r = await recep.req('GET', '/recepcion/reservas?date=' + D5);
-  ok(r.statusCode === 200 && r.text.includes('Pendientes de pago'), 'recepción ve pendientes de pago');
-  await recep.req('POST', `/recepcion/reservas/${bidA}/pago`, { paid: '1' });
-  ok(bbq('SELECT payment_status FROM bookings WHERE id = ?', bidA)[0].payment_status === 'paid', 'recepción marca pagado');
-  await recep.req('POST', `/recepcion/reservas/${bidA}/cargo`, { label: 'Luz', amount: '4,50' });
+  // 11. Admin: pagos y cargos (recepción ya no gestiona reservas)
+  r = await admin.req('GET', '/admin/reservas/dia?date=' + D5);
+  ok(r.statusCode === 200, 'admin ve el día de reservas');
+  await admin.req('POST', `/admin/reservas/reservas/${bidA}/pago`, { paid: '1' });
+  ok(bbq('SELECT payment_status FROM bookings WHERE id = ?', bidA)[0].payment_status === 'paid', 'admin marca pagado');
+  await admin.req('POST', `/admin/reservas/reservas/${bidA}/cargo`, { label: 'Luz', amount: '4,50' });
   ok(bbq('SELECT amount_cents FROM booking_charges WHERE booking_id = ?', bidA)[0].amount_cents === 450, 'cargo de luz 4,50 €');
 
   // 12. Dominio propio: la raíz del BOOKING_HOST muestra la parrilla

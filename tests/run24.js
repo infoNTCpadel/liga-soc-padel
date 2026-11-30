@@ -83,7 +83,7 @@ const diaHtml2 = ejs.render(fs.readFileSync('src/views/reservas-admin/dia.ejs', 
 });
 ok(diaHtml2.includes('dot ok') && diaHtml2.includes('cobrado'), 'admin día: punto verde cuando todo cobrado');
 
-// ---- 5. HTTP: split vía recepción ----
+// ---- 5. HTTP: split vía admin ----
 const { spawn } = require('child_process');
 const http = require('http');
 const path = require('path');
@@ -114,8 +114,8 @@ srv.on('error', e => { console.log('FALLO: no arranca', e.message); process.exit
     });
     rq.on('error', reject); rq.write(body); rq.end();
   });
-  let h = await post('/recepcion/reservas/' + bid + '/cargo', { label: 'Bote', amount: '12', player_id: 'split' });
-  ok(h.statusCode === 302 && h.location.includes('ok='), 'HTTP: split vía recepción → ok');
+  let h = await post('/admin/reservas/reservas/' + bid + '/cargo', { label: 'Bote', amount: '12', player_id: 'split' });
+  ok(h.statusCode === 302 && h.location.includes('ok='), 'HTTP: split vía admin → ok');
   const sp = B.chargeList(bid).filter(c => c.label === 'Bote');
   ok(sp.length === 4 && sp.reduce((s, c) => s + c.amount_cents, 0) === 1200, 'HTTP: 12 € repartidos en 4 cargos');
   srv.kill();

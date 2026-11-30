@@ -1,0 +1,46 @@
+<p class="small"><a href="/recepcion/eventos">← Eventos</a></p>
+<h1><%= ev.name %></h1>
+<p class="small">📅 <%= ev.event_date %><%= ev.event_time ? ' · ' + ev.event_time : '' %> ·
+  <span class="badge cat"><%= modeName(ev.inscription_mode) %></span>
+  <span class="badge <%= ev.status === 'abierta' ? 'ok' : '' %>"><%= statusName(ev.status) %></span>
+</p>
+
+<div class="card">
+  <h3>Inscritos (<%= inscritos.length %>)<%= left !== null ? ` · ${left} plazas libres` : '' %></h3>
+  <% if (inscritos.length) { %><p class="small">💶 Cobrado: <strong><%= eur(cobrado) %></strong> · Pendiente: <strong><%= eur(pendiente) %></strong><% if (hasDualPrice) { %> · <span class="mut">En cada inscrito puedes corregir Socio ↔ No socio y se le aplica su precio.</span><% } %></p><% } %>
+  <% if (!inscritos.length) { %><p class="mut">Sin inscritos todavía.</p><% } else { %>
+  <div class="tblwrap"><table class="tbl">
+    <tr><th>Nombre</th><th>Pareja</th><th>Teléfono</th><th>Nivel</th><th>Nº socio</th><th>Precio</th><th>Pagado</th><th>Observación</th></tr>
+    <% for (const r of inscritos) { %>
+    <tr>
+      <td><strong><%= r.name %></strong><br><span class="mut small"><%= (r.created_at || '').slice(0, 16).replace('T', ' ') %></span></td>
+      <td class="small"><% if (r.partner) { %>🤝 <%= r.partner.name %><% } else { %><span class="mut">—</span><% } %></td>
+      <td class="small"><%= r.phone %></td>
+      <td class="num"><%= r.level == null ? '—' : r.level %></td>
+      <td class="small"><%= r.member_no %></td>
+      <td class="small">
+        <strong><%= eur(r.priceInfo.cents) %></strong>
+        <% if (hasDualPrice) { %>
+        <form method="post" action="/recepcion/eventos/<%= ev.id %>/inscripcion/<%= r.id %>/tipo" style="display:inline">
+          <input type="hidden" name="member" value="<%= r.priceInfo.is_member ? '0' : '1' %>">
+          <button class="btn small ghost" type="submit" title="Pulsa para cambiar entre socio y no socio"><%= r.priceInfo.is_member ? 'Socio' : 'No socio' %></button>
+        </form>
+        <% } %>
+      </td>
+      <td>
+        <form method="post" action="/recepcion/eventos/<%= ev.id %>/inscripcion/<%= r.id %>/pagado" style="display:inline">
+          <input type="hidden" name="paid" value="<%= r.paid ? '0' : '1' %>">
+          <button class="btn small <%= r.paid ? '' : 'ghost' %>" type="submit"><%= r.paid ? '● cobrado' : '○ pdte.' %></button>
+        </form>
+      </td>
+      <td>
+        <form method="post" action="/recepcion/eventos/<%= ev.id %>/inscripcion/<%= r.id %>/notas">
+          <textarea name="notes" rows="2" maxlength="<%= notesMax %>" placeholder="Observación corta" style="width:160px"><%= r.notes || '' %></textarea>
+          <button class="btn small ghost" type="submit">Guardar</button>
+        </form>
+      </td>
+    </tr>
+    <% } %>
+  </table></div>
+  <% } %>
+</div>

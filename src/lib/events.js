@@ -48,6 +48,9 @@ try { edb.exec(`ALTER TABLE events ADD COLUMN price_nonmember_cents INTEGER`); }
 // Precio congelado por inscrito (el que le tocaba al inscribirse) + si era socio
 try { edb.exec(`ALTER TABLE event_inscriptions ADD COLUMN price_cents INTEGER`); } catch (e) { /* ya existe */ }
 try { edb.exec(`ALTER TABLE event_inscriptions ADD COLUMN is_member INTEGER`); } catch (e) { /* ya existe */ }
+// Observación corta por inscrito (recepción; máx. 140 caracteres)
+const NOTES_MAX = 140;
+try { edb.exec(`ALTER TABLE event_inscriptions ADD COLUMN notes TEXT NOT NULL DEFAULT ''`); } catch (e) { /* ya existe */ }
 // Slugs antiguos: al renombrar un evento, el enlace viejo redirige al nuevo
 edb.exec(`
 CREATE TABLE IF NOT EXISTS event_slug_redirects(
@@ -295,6 +298,18 @@ function unpair(inscId) {
 function setPaid(inscId, paid) {
   edb.prepare('UPDATE event_inscriptions SET paid = ? WHERE id = ?').run(paid ? 1 : 0, inscId);
 }
+// Observación corta de un inscrito (máx. NOTES_MAX caracteres)
+function setNotes(inscId, notes) {
+  const text = String(notes || '').trim().slice(0, NOTES_MAX);
+  edb.prepare('UPDATE event_inscriptions SET notes = ? WHERE id = ?').run(text, inscId);
+}
+// Lista para Recepción: primero los no finalizados (fecha más cercana),
+// al final los finalizados. Los ocultos no aparecen.
+function listEventsReception() {
+  const active = edb.prepare(`SELECT * FROM events WHERE status IN ('abierta', 'en_juego', 'cerrada') ORDER BY event_date ASC, id ASC`).all();
+  const finished = edb.prepare(`SELECT * FROM events WHERE status = 'finalizada' ORDER BY event_date DESC, id DESC`).all();
+  return { active, finished };
+}
 // Corrige el tipo de un inscrito (socio ↔ no socio) y le aplica el precio actual del evento
 function setInscriptionMemberType(eventId, inscId, isMember) {
   const ev = getEventById(eventId);
@@ -323,5 +338,5 @@ module.exports = {
   listEvents, publicEvents, getEvent, getEventById,
   createEvent, updateEvent, setStatus, deleteEvent, setPoster, countInscriptions, spotsLeft,
   inscribe, inscribePair, listInscriptions, inscriptionsWithPairs, pairUp, unpair,
-  setPaid, setInscriptionMemberType, removeInscription, eur, fmtDate,
+  setPaid, setNotes, NOTES_MAX, listEventsReception, setInscriptionMemberType, removeInscription, eur, fmtDate,
 };

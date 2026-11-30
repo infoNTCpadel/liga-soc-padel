@@ -13,6 +13,11 @@ function requireReception(req, res, next) {
 }
 router.use(requireReception);
 
+// Reservas retiradas de Recepción (2026-11-30, Mathius): el enlace se quitó
+// del menú y el acceso queda bloqueado. El código se conserva por si se
+// recupera más adelante; nada de lo de abajo se ejecuta.
+router.use((req, res) => res.redirect('/recepcion'));
+
 const eur = (cents) => (Number(cents || 0) / 100).toFixed(2).replace('.', ',') + ' €';
 function activeCourts() {
   try {

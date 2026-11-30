@@ -126,8 +126,8 @@ srv.on('error', e => { console.log('FALLO: no arranca', e.message); process.exit
   ok(h.json && h.json.ok && h.json.booking.players.length === 1, 'HTTP admin: quitar-jugador quita al socio');
   ok(h.json.booking.open_spots === 3, 'HTTP admin: al quitar se libera la plaza');
   const tit2 = B.getBooking(bid2).players[0];
-  h = await auth('POST', '/recepcion/reservas/' + bid2 + '/quitar-jugador', { player_id: tit2.id });
-  ok(h.json && !h.json.ok && h.json.error.includes('titular'), 'HTTP recepción: quitar al titular → error');
+  h = await auth('POST', '/admin/reservas/reservas/' + bid2 + '/quitar-jugador', { player_id: tit2.id });
+  ok(h.json && !h.json.ok && h.json.error.includes('titular'), 'HTTP admin: quitar al titular → error');
   srv.kill();
   console.log(fail === 0 ? `OK run23: ${pass} pruebas` : `FALLOS run23: ${fail}`);
   process.exit(fail ? 1 : 0);

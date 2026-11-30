@@ -73,7 +73,7 @@ const fichaHtml = ejs.render(fs.readFileSync('src/views/reservas-admin/ficha.ejs
 });
 ok(fichaHtml.includes('Pelotas') && fichaHtml.includes('→ Invitado Externo'), 'ficha: cargo con asignado');
 
-// ---- 6. HTTP: cargo con jugador vía recepción ----
+// ---- 6. HTTP: cargo con jugador vía admin ----
 const { spawn } = require('child_process');
 const http = require('http');
 const path = require('path');
@@ -106,15 +106,15 @@ srv.on('error', e => { console.log('FALLO: no arranca', e.message); process.exit
   const c = makeClient();
   let h = await c.req('POST', '/admin/setup', { password: 'test1234' });
   ok(h.statusCode === 302, 'setup admin → sesión');
-  h = await c.req('POST', '/recepcion/reservas/' + bid + '/cargo', { label: 'Bote de pelotas', amount: '2,50', player_id: String(pSocio.id) });
+  h = await c.req('POST', '/admin/reservas/reservas/' + bid + '/cargo', { label: 'Bote de pelotas', amount: '2,50', player_id: String(pSocio.id) });
   ok(h.statusCode === 302 && h.location.includes('ok='), 'HTTP: cargo con jugador → ok (' + h.location.slice(-40) + ')');
   const ch = B.chargeList(bid).find(x => x.label === 'Bote de pelotas');
   ok(ch && ch.player_name === 'Compa Nero' && ch.amount_cents === 250, 'HTTP: cargo guardado con jugador e importe');
-  h = await c.req('POST', '/recepcion/reservas/' + bid + '/cargo', { label: 'X', amount: '1', player_id: '99999' });
+  h = await c.req('POST', '/admin/reservas/reservas/' + bid + '/cargo', { label: 'X', amount: '1', player_id: '99999' });
   ok(h.statusCode === 302 && h.location.includes('error='), 'HTTP: jugador inválido → error');
-  // pendiente incluye la reserva por sus cargos impagados (aunque la cuota esté ok)
-  h = await c.req('GET', '/recepcion/reservas?date=' + TOM);
-  ok(h.statusCode === 200 && h.text.includes('Pendientes de pago'), 'HTTP: la reserva con cargos pdtes. sale en pendientes');
+  // pendiente: la reserva tiene cargos impagados (la vista de recepción ya no existe)
+  const dd2 = B.dayDetail(TOM).bookings.find(b => b.id === bid);
+  ok(dd2 && dd2.charges.some(x => !x.paid), 'HTTP: la reserva con cargos pdtes. sigue pendiente');
   srv.kill();
   console.log(fail === 0 ? `OK run22: ${pass} pruebas` : `FALLOS run22: ${fail}`);
   process.exit(fail ? 1 : 0);

@@ -1,10 +1,12 @@
-// Recepción: acceso limitado a la verificación de nº de socio y al control de cobros.
+// Recepción: acceso limitado a la verificación de nº de socio, al control de cobros
+// (liga, equipos y eventos) y a las observaciones de eventos.
 // No puede entrar a /admin ni a ninguna otra sección.
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const { db, getSetting, getReceptionHash } = require('../db');
 const L = require('../lib/league');
 const T = require('../lib/teams');
+const E = require('../lib/events');
 
 const router = express.Router();
 
@@ -145,6 +147,50 @@ router.post('/equipos/:id/licencia', (req, res) => {
   T.setLicence(req.params.id, req.body.done === '1');
   const f = req.body.f === 'todos' ? 'todos' : 'pendientes';
   res.redirect('/recepcion/equipos?f=' + f + (req.body.q ? '&q=' + encodeURIComponent(req.body.q) : ''));
+});
+
+// ---- Eventos: solo control de cobros y observaciones ----
+// Recepción no crea, edita ni elimina eventos, ni da de baja inscritos.
+// Lista: primero los no finalizados (fecha más cercana), al final los
+// finalizados; los ocultos no aparecen.
+router.get('/eventos', (req, res) => {
+  const { active, finished } = E.listEventsReception();
+  const withTotals = (list) => list.map(ev => {
+    const insc = E.listInscriptions(ev.id);
+    const cobrado = insc.filter(r => r.paid).reduce((s, r) => s + E.inscPrice(ev, r).cents, 0);
+    const pendiente = insc.filter(r => !r.paid).reduce((s, r) => s + E.inscPrice(ev, r).cents, 0);
+    return { ...ev, inscritos: insc.length, cobrado, pendiente };
+  });
+  res.renderPage('recepcion/eventos', {
+    active: withTotals(active), finished: withTotals(finished),
+    statusName: E.statusName, eur: E.eur,
+  });
+});
+
+router.get('/eventos/:id', (req, res) => {
+  const ev = E.getEventById(req.params.id);
+  if (!ev || ev.status === 'oculta') return res.redirect('/recepcion/eventos');
+  const inscritos = E.inscriptionsWithPairs(ev.id).map(r => ({ ...r, priceInfo: E.inscPrice(ev, r) }));
+  const cobrado = inscritos.filter(r => r.paid).reduce((s, r) => s + r.priceInfo.cents, 0);
+  const pendiente = inscritos.filter(r => !r.paid).reduce((s, r) => s + r.priceInfo.cents, 0);
+  res.renderPage('recepcion/evento', {
+    ev, inscritos, cobrado, pendiente, left: E.spotsLeft(ev),
+    modeName: E.modeName, statusName: E.statusName, eur: E.eur,
+    hasDualPrice: E.hasDualPrice(ev), notesMax: E.NOTES_MAX,
+  });
+});
+
+router.post('/eventos/:id/inscripcion/:iid/pagado', (req, res) => {
+  E.setPaid(req.params.iid, req.body.paid !== '0');
+  res.redirect('/recepcion/eventos/' + req.params.id);
+});
+router.post('/eventos/:id/inscripcion/:iid/tipo', (req, res) => {
+  E.setInscriptionMemberType(req.params.id, req.params.iid, req.body.member === '1');
+  res.redirect('/recepcion/eventos/' + req.params.id);
+});
+router.post('/eventos/:id/inscripcion/:iid/notas', (req, res) => {
+  E.setNotes(req.params.iid, req.body.notes || '');
+  res.redirect('/recepcion/eventos/' + req.params.id);
 });
 
 module.exports = router;
