@@ -19,6 +19,15 @@
 
 <% if (error) { %><div class="alert error"><%= error %></div><% } %>
 
+<% if (inscLines.length) { %>
+<div class="card">
+  <h3>Inscritos</h3>
+  <div class="small">
+    <% for (const line of inscLines) { %><div><%= line %></div><% } %>
+  </div>
+</div>
+<% } %>
+
 <% if (ok) { %>
 <div class="card">
   <h3>¡Apuntado/a! 🎾</h3>

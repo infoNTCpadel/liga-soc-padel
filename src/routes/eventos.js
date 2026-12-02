@@ -87,7 +87,7 @@ router.get('/:slug', (req, res) => {
     delete req.session.eventForm;
   }
   res.renderPage('eventos/evento', {
-    ev, inscritos, left: E.spotsLeft(ev), levelOptions, form,
+    ev, inscritos, inscLines: E.publicInscriptionLines(ev.id), left: E.spotsLeft(ev), levelOptions, form,
     ok: req.query.ok === '1', error: req.query.error || null,
     fmtDate: E.fmtDate, eur: E.eur, priceLabel: E.priceLabel, hasDualPrice: E.hasDualPrice(ev),
     formatName: E.formatName, modeName: E.modeName, statusName: E.statusName,

@@ -73,7 +73,7 @@ const srv = spawn('node', ['src/index.js'], { cwd: dir, env, stdio: 'ignore' });
 
   // --- 2. lista de eventos: activos por fecha cercana, finalizados al final, ocultos fuera ---
   const list = (await rec.req('GET', '/recepcion/eventos')).text;
-  ok(list.indexOf('Americana Cerca') < list.indexOf('Americana Test'), 'eventos: el más cercano primero');
+  ok(list.indexOf('Americana Test') < list.indexOf('Americana Cerca'), 'eventos: el abierto primero');
   ok(list.indexOf('Americana Test') < list.indexOf('Quedada Vieja'), 'eventos: finalizados al final');
   ok(list.includes('Finalizados') && list.includes('Finalizado'), 'eventos: finalizados marcados');
   ok(!list.includes('Evento Oculto'), 'eventos: los ocultos no aparecen');

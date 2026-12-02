@@ -109,13 +109,18 @@ function eventForOldSlug(oldSlug) {
 function listEvents() {
   return edb.prepare('SELECT * FROM events ORDER BY event_date DESC, id DESC').all();
 }
-// Eventos visibles en la web pública (los ocultos no salen)
+// Eventos visibles en la web pública (los ocultos no salen).
+// Orden: primero los abiertos (fecha más cercana), después los cerrados o en
+// juego (el más reciente arriba); los finalizados van aparte, también el más
+// reciente arriba.
 function publicEvents() {
-  const upcoming = edb.prepare(`SELECT * FROM events
-    WHERE status IN ('abierta', 'en_juego', 'cerrada') ORDER BY event_date ASC, id ASC`).all();
+  const open = edb.prepare(`SELECT * FROM events
+    WHERE status = 'abierta' ORDER BY event_date ASC, id ASC`).all();
+  const rest = edb.prepare(`SELECT * FROM events
+    WHERE status IN ('en_juego', 'cerrada') ORDER BY event_date DESC, id DESC`).all();
   const past = edb.prepare(`SELECT * FROM events
     WHERE status = 'finalizada' ORDER BY event_date DESC, id DESC LIMIT 12`).all();
-  return { upcoming, past };
+  return { upcoming: [...open, ...rest], past };
 }
 function getEvent(slug) {
   return edb.prepare('SELECT * FROM events WHERE slug = ?').get(slug) || null;
@@ -303,12 +308,32 @@ function setNotes(inscId, notes) {
   const text = String(notes || '').trim().slice(0, NOTES_MAX);
   edb.prepare('UPDATE event_inscriptions SET notes = ? WHERE id = ?').run(text, inscId);
 }
-// Lista para Recepción: primero los no finalizados (fecha más cercana),
-// al final los finalizados. Los ocultos no aparecen.
+// Lista para Recepción: primero los abiertos (fecha más cercana), después los
+// cerrados o en juego (el más reciente arriba), y al final los finalizados
+// (también el más reciente arriba). Los ocultos no aparecen.
 function listEventsReception() {
-  const active = edb.prepare(`SELECT * FROM events WHERE status IN ('abierta', 'en_juego', 'cerrada') ORDER BY event_date ASC, id ASC`).all();
+  const open = edb.prepare(`SELECT * FROM events WHERE status = 'abierta' ORDER BY event_date ASC, id ASC`).all();
+  const rest = edb.prepare(`SELECT * FROM events WHERE status IN ('en_juego', 'cerrada') ORDER BY event_date DESC, id DESC`).all();
   const finished = edb.prepare(`SELECT * FROM events WHERE status = 'finalizada' ORDER BY event_date DESC, id DESC`).all();
-  return { active, finished };
+  return { active: [...open, ...rest], finished };
+}
+// Líneas públicas de inscritos (modo jugadores): una por inscripción, la
+// pareja en una sola línea. Solo nombres, sin datos privados.
+function publicInscriptionLines(eventId) {
+  const rows = inscriptionsWithPairs(eventId);
+  const seen = new Set();
+  const lines = [];
+  for (const r of rows) {
+    if (seen.has(r.id)) continue;
+    seen.add(r.id);
+    if (r.partner) {
+      seen.add(r.partner.id);
+      lines.push(`${r.name} / ${r.partner.name}`);
+    } else {
+      lines.push(r.name);
+    }
+  }
+  return lines;
 }
 // Corrige el tipo de un inscrito (socio ↔ no socio) y le aplica el precio actual del evento
 function setInscriptionMemberType(eventId, inscId, isMember) {
@@ -338,5 +363,5 @@ module.exports = {
   listEvents, publicEvents, getEvent, getEventById,
   createEvent, updateEvent, setStatus, deleteEvent, setPoster, countInscriptions, spotsLeft,
   inscribe, inscribePair, listInscriptions, inscriptionsWithPairs, pairUp, unpair,
-  setPaid, setNotes, NOTES_MAX, listEventsReception, setInscriptionMemberType, removeInscription, eur, fmtDate,
+  setPaid, setNotes, NOTES_MAX, listEventsReception, publicInscriptionLines, setInscriptionMemberType, removeInscription, eur, fmtDate,
 };
