@@ -1,5 +1,6 @@
 <h1>Playoffs</h1>
-<p class="mut">El ranking se divide en categorías de 16 parejas: los mejores juegan el playoff de 1ª categoría, los siguientes el de 2ª, y así sucesivamente. Eliminatorias a partido único.</p>
+<p class="mut">Eliminatorias a partido único que deciden los campeones de la temporada.<br>
+<% if (playoffSizes) { %>Playoff de <%= playoffSizes.map((s, i) => i === 0 ? `${i + 1}ª (${s} parejas)` : `playoff de ${i + 1}ª (${s} parejas)`).join(', ') %>, por orden de ranking. Las parejas que no entren en los cuadros no juegan el playoff.<% } else { %>Reparto automático: bloques de 16 parejas por orden de ranking; si el resto final tiene 8 o más parejas forma su propio cuadro, y si tiene menos esas parejas no juegan el playoff.<% } %></p>
 
 <div class="tabs">
   <% for (const c of CATEGORIES) { %><a href="/playoffs/<%= c.code %>" class="<%= category===c.code?'on':'' %>"><%= c.name %></a><% } %>

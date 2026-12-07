@@ -361,8 +361,11 @@ router.get('/playoffs/:category', (req, res) => {
   const brackets = stages.map(stage => ({
     stage, ordinal: L.playoffOrdinal(stage), rounds: bracketView(category, stage),
   }));
+  // Tamaños de playoff de esta categoría (Ajustes), como en la normativa.
+  const parsed = L.parsePlayoffSizes(getSetting('playoff_sizes_' + category, ''));
+  const playoffSizes = (parsed.sizes && parsed.sizes.length) ? parsed.sizes : null;
   res.renderPage('public/playoffs', {
-    category, generated, brackets,
+    category, generated, brackets, playoffSizes,
     pairName: (id) => L.pairName(db, id),
   });
 });
