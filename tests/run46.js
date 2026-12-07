@@ -51,6 +51,16 @@ const srv = spawn('node', ['src/index.js'], { cwd: dir, env, stdio: 'ignore' });
   const norm = await req('/normativa');
   ok(norm.includes('playoff de 1ª (16 parejas), playoff de 2ª (8 parejas)'), 'normativa: mismos tamaños para M');
 
+  // --- 4. portada y hub: mismo texto por categoría, sin el fijo viejo ---
+  const home = await req('/');
+  ok(home.includes('Tras 3 rondas, los <strong>playoffs</strong> (eliminatorias a partido único) deciden los campeones de la temporada.'), 'portada: playoffs a partido único');
+  ok(home.includes('<strong>Masculina:</strong>') && home.includes('playoff de 1ª (16 parejas), playoff de 2ª (8 parejas), por orden de ranking.'), 'portada: tamaños de M');
+  ok(home.includes('<strong>Femenina:</strong>') && home.includes('reparto automático: bloques de 16 parejas por orden de ranking; si el resto final tiene 8 o más parejas forma su propio cuadro'), 'portada: reparto automático de F');
+  ok(!home.includes('se divide en <strong>bloques de 16 parejas</strong>'), 'portada: fuera el texto fijo viejo');
+  const hub = await req('/torneos');
+  ok(hub.includes('playoff de 1ª (16 parejas), playoff de 2ª (8 parejas), por orden de ranking.'), 'hub: tamaños de M');
+  ok(!hub.includes('se divide en <strong>bloques de 16 parejas</strong>'), 'hub: fuera el texto fijo viejo');
+
   console.log(`\nrun46: ${pass} OK, ${fail} FALLOS`);
   srv.kill(); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); srv.kill(); process.exit(1); });

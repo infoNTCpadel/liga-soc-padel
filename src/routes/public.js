@@ -49,8 +49,13 @@ function homeData() {
              loser: lId ? L.pairName(db, lId) : null, score: RN.formatScore(m) };
   });
   const ph = phases();
+  // Tamaños de playoff por categoría (Ajustes), como en la normativa.
+  const playoffCats = ['M', 'F', 'X'].map(code => {
+    const p = L.parsePlayoffSizes(getSetting('playoff_sizes_' + code, ''));
+    return { name: L.catName(code), sizes: (p.sizes && p.sizes.length) ? p.sizes : null };
+  });
   return { phases: ph, currentPhase: ph.find(p => p.current) || null, fmtDate, counts,
-    recentResults, registrationClosed: getSetting('registration_closed', '0') === '1' };
+    recentResults, registrationClosed: getSetting('registration_closed', '0') === '1', playoffCats };
 }
 
 router.get('/', (req, res) => {
