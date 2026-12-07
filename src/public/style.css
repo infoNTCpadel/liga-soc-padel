@@ -236,6 +236,13 @@ body.portal-page { background: #fff; color: #191919; }
 .portal-ico { font-size: 1.35rem; line-height: 1; background: #277151; border-radius: 10px; padding: 9px 11px; }
 .portal-sub { color: #277151; font-size: .78rem; font-weight: 700; letter-spacing: .06em; margin: 0 0 8px; }
 .portal-cta { margin-top: auto; }
+/* Hub /torneos: filas de estado alineadas entre tarjetas */
+.hub-status { min-height: 2.6em; margin: 0 0 8px; }
+.hub-reg { margin: 0 0 12px; }
+.pill-open, .pill-closed { display: inline-block; font-size: .8rem; font-weight: 700; padding: 4px 12px; border-radius: 20px; }
+.pill-open { background: #d7f5d2; color: #1d5c1a; text-decoration: none; }
+a.pill-open:hover { filter: brightness(.95); }
+.pill-closed { background: #fbd9d9; color: #8c1d1d; }
 .portal-foot { text-align: center; color: #666; margin: 28px 0 6px; font-size: .9rem; }
 .portal-foot p { margin: 4px 0; }
 .portal-foot a { color: #277151; }

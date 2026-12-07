@@ -1,8 +1,10 @@
 // Rutas públicas: portada, normativa, inscripción, consulta de la liga.
 const express = require('express');
 const router = express.Router();
-const { db, getSetting } = require('../db');
+const { db, getSetting, middayDb, middayGet } = require('../db');
 const L = require('../lib/league');
+const M = require('../lib/midday');
+const E = require('../lib/events');
 
 function phases() {
   const g = (k, f = '') => getSetting(k, f);
@@ -54,8 +56,20 @@ function homeData() {
     const p = L.parsePlayoffSizes(getSetting('playoff_sizes_' + code, ''));
     return { name: L.catName(code), sizes: (p.sizes && p.sizes.length) ? p.sizes : null };
   });
+  // Mediodía: torneo actual + si la inscripción está abierta (misma regla que
+  // la portada de Mediodía: ajuste inscription_open + fecha límite).
+  const md = M.currentTournament(middayDb);
+  let midday = null;
+  if (md) {
+    const deadline = middayGet('inscription_deadline', '', md.id);
+    const inscriptionOpen = middayGet('inscription_open', '1', md.id) === '1' &&
+      (!deadline || new Date().toISOString().slice(0, 10) <= deadline);
+    midday = { name: md.name, status: md.status, inscriptionOpen };
+  }
+  // Eventos: primer evento con la inscripción abierta (el más cercano).
+  const openEvent = E.publicEvents().upcoming.find(e => e.status === 'abierta') || null;
   return { phases: ph, currentPhase: ph.find(p => p.current) || null, fmtDate, counts,
-    recentResults, registrationClosed: getSetting('registration_closed', '0') === '1', playoffCats };
+    recentResults, registrationClosed: getSetting('registration_closed', '0') === '1', playoffCats, midday, openEvent };
 }
 
 router.get('/', (req, res) => {

@@ -4,23 +4,22 @@
 <div class="grid c3">
   <div class="card portal-card">
     <h3>Liga social</h3>
-    <p class="mut small">Fase de grupos con ascensos y descensos, ranking por puntos y playoffs finales. Todo con las reglas oficiales de la competición.</p>
-    <p class="portal-cta">
-      <% if (registrationClosed) { %><span class="btn ghost" style="opacity:.6;pointer-events:none">Inscripción cerrada</span><% } else { %><a class="btn ghost" href="/inscripcion">Inscribir a mi pareja</a><% } %>
-      <a class="btn" href="/liga">Ver la liga →</a>
-    </p>
-    <% if (currentPhase) { %><p class="small mut"><%= currentPhase.label %><% if (currentPhase.countdown) { %> · <%= currentPhase.countdown %><% } %></p><% } %>
+    <p class="hub-status small mut"><% if (currentPhase) { %><%= currentPhase.label %><% if (currentPhase.countdown) { %> · <%= currentPhase.countdown %><% } %><% } else { %>Sin fase en curso<% } %></p>
+    <p class="hub-reg"><% if (registrationClosed) { %><span class="pill-closed">Inscripción cerrada</span><% } else { %><a class="pill-open" href="/inscripcion">Inscripción abierta</a><% } %></p>
+    <p class="portal-cta"><a class="btn" href="/liga">Ver la liga →</a></p>
   </div>
 
   <div class="card portal-card">
     <h3>Mediodía Padel</h3>
-    <p class="mut small">Competición de mediodía por bombos de nivel, como la Champions: cada pareja se mide con rivales de todos los niveles.</p>
+    <p class="hub-status small mut"><% if (midday) { %><%= midday.name %> · <%= midday.status === 'active' ? 'En juego' : midday.status === 'inscription' ? 'En inscripción' : 'Finalizado' %><% } else { %>Sin torneo activo<% } %></p>
+    <p class="hub-reg"><% if (midday && midday.inscriptionOpen) { %><a class="pill-open" href="https://kanbe-mediodia.padelvalles.com">Inscripción abierta</a><% } else { %><span class="pill-closed">Inscripción cerrada</span><% } %></p>
     <p class="portal-cta"><a class="btn" href="https://kanbe-mediodia.padelvalles.com">Ir a Mediodía →</a></p>
   </div>
 
   <div class="card portal-card">
     <h3>Eventos</h3>
-    <p class="mut small">Americanas, quedadas y torneos exprés del club, con inscripción desde la web.</p>
+    <p class="hub-status small mut"><% if (openEvent) { %><%= openEvent.name %> · <%= fmtDate(openEvent.event_date) %><% } else { %>Sin eventos con inscripción abierta<% } %></p>
+    <p class="hub-reg"><% if (openEvent) { %><a class="pill-open" href="/eventos/<%= openEvent.slug %>">Inscripción abierta</a><% } else { %><span class="pill-closed">Inscripción cerrada</span><% } %></p>
     <p class="portal-cta"><a class="btn" href="/eventos">Ver eventos →</a></p>
   </div>
 </div>
