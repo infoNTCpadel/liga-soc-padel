@@ -11,12 +11,15 @@
   <% } else { %>
     <p>Tu inscripción está registrada como <strong>pendiente de asignar</strong>. El club te confirmará tu equipo. La cuota y la licencia se gestionan en recepción.</p>
   <% } %>
+  <% if (verificar) { %>
+    <p><strong>No te hemos reconocido como socio/a con esos datos:</strong> revisaremos tu ficha en el club antes de asignarte equipo. Si tu nº de socio o tu móvil han cambiado, avisa en recepción.</p>
+  <% } %>
   <p><a class="btn small" href="/equipos">Ver los equipos</a></p>
 </div>
 <% } else { %>
 <div class="card" style="max-width: 640px">
   <% if (!open) { %><div class="alert info">La inscripción está cerrada: tu solicitud entrará en la <strong>lista de espera</strong>.</div><% } %>
-  <p class="small mut">Para inscribirte tienes que ser socio/a del club. Escribe tu móvil y tu nº de socio y pulsa «Reconocerme»: si coinciden con tu ficha, rellenamos tu nombre y tu nivel solos. Cuota: <strong><%= eur(settings.fee_one_cents) %></strong> (1 equipo) · <strong><%= eur(settings.fee_two_cents) %></strong> (2 equipos)<% if (settings.pay_deadline) { %> · antes del <%= fmtDate(settings.pay_deadline) %><% } %>.</p>
+  <p class="small mut">Para inscribirte tienes que ser socio/a del club. Escribe tu móvil y tu nº de socio y pulsa «Reconocerme»: si coinciden con tu ficha, rellenamos tu nombre y tu nivel solos. Si no te reconoce, puedes apuntarte igualmente: revisaremos tu ficha en el club antes de asignarte equipo. Cuota: <strong><%= eur(settings.fee_one_cents) %></strong> (1 equipo) · <strong><%= eur(settings.fee_two_cents) %></strong> (2 equipos)<% if (settings.pay_deadline) { %> · antes del <%= fmtDate(settings.pay_deadline) %><% } %>.</p>
   <% const fv = (n) => (form && form[n] != null ? form[n] : ''); %>
   <% const fsel = (n, v) => (form && String(form[n]) === String(v) ? 'selected' : ''); %>
   <form method="post" action="/equipos/inscripcion">
@@ -71,7 +74,7 @@ document.getElementById('rec-btn').addEventListener('click', async () => {
       if (j.level != null) document.querySelector('input[name=level]').value = j.level;
       msg.textContent = '✓ Socio/a reconocido/a.';
     } else {
-      msg.textContent = 'No coincide ningún socio con ese móvil y nº de socio.';
+      msg.textContent = 'No te hemos reconocido con esos datos, pero puedes apuntarte igualmente: verificaremos tu ficha en el club.';
     }
   } catch (e) { msg.textContent = 'No se pudo comprobar. Revisa los datos.'; }
 });

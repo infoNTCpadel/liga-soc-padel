@@ -1,6 +1,7 @@
-// Pruebas Fase 1 Equipos Federados KNB: inscripción pública (solo socios),
-// reconocimiento, duplicados, reparto en admin, capitanes, ajustes, CSV y
-// control de cobros en recepción. Servidor contra una copia en /tmp:
+// Pruebas Fase 1 Equipos Federados KNB: inscripción pública (socios
+// verificados o pendientes de verificar en admin), reconocimiento,
+// duplicados, reparto en admin, capitanes, ajustes, CSV y control de
+// cobros en recepción. Servidor contra una copia en /tmp:
 // NUNCA toca data/*.db reales.
 const { spawn } = require('child_process');
 const http = require('http');
@@ -84,19 +85,21 @@ srv.on('error', e => { console.log('FALLO: no arranca', e.message); process.exit
   r = await pub.req('GET', '/equipos/api/reconocer?phone=600111222&member_no=999');
   ok(JSON.parse(r.text).found === false, 'reconocer: nº que no coincide no reconoce');
 
-  // 4. Inscripción con nº de socio que no coincide → error, sin registro.
+  // 4. Inscripción con nº de socio que no coincide → se guarda como
+  // pendiente de verificar (sin bloquear), sin crear ficha en el directorio.
   const base = { name: 'Ana García', phone: '600111222', email: 'ana@example.com', modality: 'absoluto',
     team_id: String(femA), level: '4', licence_mode: 'recepcion', fee_mode: 'efectivo', consent: '1' };
-  r = await pub.req('POST', '/equipos/inscripcion', { ...base, member_no: '999' });
-  ok(r.statusCode === 302 && r.location.includes('error='), 'nº de socio erróneo redirige con error');
-  r = await pub.req('GET', r.location);
-  ok(r.text.includes('no coincide'), 'nº de socio erróneo muestra error claro');
-  ok(mdb('SELECT COUNT(*) c FROM team_registrations')[0].c === 0, 'nº erróneo no crea inscripción');
+  r = await pub.req('POST', '/equipos/inscripcion', { ...base, name: 'Dani Prueba', member_no: '999' });
+  ok(r.statusCode === 302 && r.location.includes('ok=1') && r.location.includes('verificar=1'), 'nº de socio erróneo se apunta como pendiente de verificar');
+  let dani = mdb('SELECT * FROM team_registrations WHERE member_no = ?', '999')[0];
+  ok(dani && dani.status === 'pendiente' && dani.needs_verification === 1, 'nº erróneo queda pendiente de verificar');
+  ok(!mdb('SELECT 1 FROM club_members WHERE member_no = ?', '999')[0], 'nº erróneo no crea ficha en el directorio');
 
-  // 5. Inscripción de no socio → error.
-  r = await pub.req('POST', '/equipos/inscripcion', { ...base, member_no: '100', phone: '600999888' });
-  ok(r.statusCode === 302 && r.location.includes('error='), 'móvil no socio redirige con error');
-  ok(mdb('SELECT COUNT(*) c FROM team_registrations')[0].c === 0, 'no socio no crea inscripción ni ficha');
+  // 5. Inscripción con móvil desconocido → también pendiente de verificar.
+  r = await pub.req('POST', '/equipos/inscripcion', { ...base, name: 'Elena Prueba', member_no: '998', phone: '600999888' });
+  ok(r.statusCode === 302 && r.location.includes('ok=1') && r.location.includes('verificar=1'), 'móvil no socio se apunta como pendiente de verificar');
+  ok(mdb('SELECT needs_verification FROM team_registrations WHERE member_no = ?', '998')[0].needs_verification === 1, 'móvil desconocido queda pendiente de verificar');
+  ok(mdb('SELECT COUNT(*) c FROM team_registrations')[0].c === 2, 'dos inscripciones pendientes de verificar');
 
   // 6. Inscripción correcta de Ana.
   r = await pub.req('POST', '/equipos/inscripcion', { ...base, member_no: '100' });
@@ -191,6 +194,25 @@ srv.on('error', e => { console.log('FALLO: no arranca', e.message); process.exit
     licence_mode: 'tpv', fee_mode: 'efectivo', consent: '1' });
   ok(r.statusCode === 302 && r.location.includes('ok=1') && r.location.includes('lista=1'), 'inscripción cerrada entra en lista de espera');
   ok(mdb("SELECT status FROM team_registrations WHERE member_no = '300'")[0].status === 'lista_espera', 'Carla en lista de espera');
+
+  // 18. Verificación en admin: sin verificar no se asigna; verificado, sí.
+  r = await admin.req('GET', '/admin/equipos?f=sin_verificar');
+  ok(r.statusCode === 200 && r.text.includes('Dani Prueba') && r.text.includes('Elena Prueba'), 'filtro sin verificar lista a Dani y Elena');
+  ok(r.text.includes('Socio sin verificar'), 'admin muestra la marca de socio sin verificar');
+  const daniId = mdb("SELECT id FROM team_registrations WHERE member_no = '999'")[0].id;
+  r = await admin.req('POST', `/admin/equipos/inscripcion/${daniId}/asignar`, { team_id: String(femA), second_team_id: '' });
+  ok(r.location.includes('error='), 'asignar sin verificar da error');
+  ok(mdb('SELECT status FROM team_registrations WHERE id = ?', daniId)[0].status === 'pendiente', 'sin verificar no se asigna');
+  r = await admin.req('POST', `/admin/equipos/inscripcion/${daniId}/verificar`, { verified: '1' });
+  ok(r.statusCode === 302 && !r.location.includes('error='), 'verificar socio redirige sin error');
+  ok(mdb('SELECT needs_verification FROM team_registrations WHERE id = ?', daniId)[0].needs_verification === 0, 'Dani queda verificado');
+  r = await admin.req('POST', `/admin/equipos/inscripcion/${daniId}/asignar`, { team_id: String(femA), second_team_id: '' });
+  ok(r.statusCode === 302 && !r.location.includes('error='), 'asignar tras verificar redirige');
+  ok(mdb('SELECT status FROM team_registrations WHERE id = ?', daniId)[0].status === 'asignado', 'Dani asignado tras verificar');
+  r = await pub.req('GET', '/equipos/femenino-a');
+  ok(r.text.includes('Dani Prueba'), 'ficha pública muestra a Dani tras verificar y asignar');
+  r = await admin.req('GET', '/admin/equipos/csv?f=sin_verificar');
+  ok(r.text.includes('Elena Prueba') && !r.text.includes('Dani Prueba'), 'CSV sin verificar solo lleva a Elena');
 
   console.log(`\nrun41: ${pass} OK, ${fail} FALLOS`);
   srv.kill(); process.exit(fail ? 1 : 0);

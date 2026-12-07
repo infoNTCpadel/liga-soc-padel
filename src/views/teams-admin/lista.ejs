@@ -7,6 +7,7 @@
   <div class="stat"><b><%= counts.total %></b><span>inscripciones · temporada <%= settings.season %></span></div>
   <div class="stat"><b><%= counts.pendientes %></b><span>pendientes de asignar</span></div>
   <div class="stat"><b><%= counts.asignados %></b><span>asignados</span></div>
+  <div class="stat"><b><%= counts.sinVerificar %></b><span>pendientes de verificar socio</span></div>
   <div class="stat"><b><%= counts.sinLicencia %></b><span>sin licencia tramitada</span></div>
   <div class="stat"><b><%= counts.sinPagar %></b><span>sin cuota pagada</span></div>
   <div class="stat"><b><%= counts.listaEspera %></b><span>en lista de espera</span></div>
@@ -21,6 +22,7 @@
       <select name="f">
         <option value="todos" <%= f === 'todos' ? 'selected' : '' %>>Todos</option>
         <option value="pendientes" <%= f === 'pendientes' ? 'selected' : '' %>>Pendientes de asignar</option>
+        <option value="sin_verificar" <%= f === 'sin_verificar' ? 'selected' : '' %>>Pendientes de verificar socio</option>
         <option value="sin_equipo" <%= f === 'sin_equipo' ? 'selected' : '' %>>Pendientes sin equipo</option>
         <option value="sin_licencia" <%= f === 'sin_licencia' ? 'selected' : '' %>>Sin licencia tramitada</option>
         <option value="sin_pagar" <%= f === 'sin_pagar' ? 'selected' : '' %>>Sin cuota pagada</option>
@@ -57,7 +59,12 @@
 <tr>
   <td><strong><%= r.name %></strong><br><span class="small mut"><%= r.email || '' %><%= r.comments ? ` · «${r.comments}»` : '' %></span>
     <% if (wa(r)) { %><br><a class="small" href="<%= wa(r) %>" target="_blank" rel="noopener">WhatsApp →</a><% } %></td>
-  <td><%= r.member_no %><br><span class="small mut"><%= r.phone %></span></td>
+  <td><%= r.member_no %><br><span class="small mut"><%= r.phone %></span>
+    <% if (r.needs_verification) { %><br><span class="badge warn">⚠ Socio sin verificar</span>
+    <form method="post" action="/admin/equipos/inscripcion/<%= r.id %>/verificar" style="display:inline">
+      <input type="hidden" name="verified" value="1">
+      <button class="btn small" type="submit">Verificar socio</button>
+    </form><% } %></td>
   <td><%= modalityName(r.modality) %><br><span class="small mut">Nivel <%= r.level == null ? '—' : r.level %></span></td>
   <td><%= r.teamName || 'Sin equipo' %><%= r.secondTeamName ? `<br><span class="small mut">2º: ${r.secondTeamName}</span>` : '' %>
     <% if (r.assignedName) { %><br><strong>→ <%= r.assignedName %></strong><%= r.assignedSecondName ? `<br><span class="small">2º: ${r.assignedSecondName}</span>` : '' %><% } %></td>

@@ -57,6 +57,7 @@ router.get('/inscripcion', (req, res) => {
   res.renderPage('teams/inscripcion', {
     settings, teams, form, open: T.inscriptionOpen(),
     ok: req.query.ok === '1', waitlist: req.query.lista === '1',
+    verificar: req.query.verificar === '1',
     error: req.query.error || null,
     eur: T.eur, fmtDate: T.fmtDate, modalityName: T.modalityName,
   });
@@ -76,7 +77,7 @@ router.post('/inscripcion', (req, res) => {
     level: b.level, comments: b.comments, consent: b.consent,
   });
   if (r.error) return back(r.error);
-  res.redirect('/equipos/inscripcion?ok=1' + (r.waitlist ? '&lista=1' : ''));
+  res.redirect('/equipos/inscripcion?ok=1' + (r.waitlist ? '&lista=1' : '') + (r.needsVerification ? '&verificar=1' : ''));
 });
 
 // Ficha de un equipo: capitanes + plantilla de asignados (nombre + apellido).

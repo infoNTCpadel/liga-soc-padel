@@ -52,11 +52,15 @@ CREATE TABLE IF NOT EXISTS team_registrations(
   assigned_team_id INTEGER REFERENCES teams(id) ON DELETE SET NULL,
   assigned_second_team_id INTEGER REFERENCES teams(id) ON DELETE SET NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  needs_verification INTEGER NOT NULL DEFAULT 0,
   UNIQUE(member_no, season)
 );
 CREATE INDEX IF NOT EXISTS idx_teamreg_status ON team_registrations(status);
 CREATE INDEX IF NOT EXISTS idx_teamreg_team ON team_registrations(assigned_team_id);
 `);
+// Sin reconocimiento (7-dic-2026): el socio se puede apuntar aunque su móvil
+// + nº no coincidan con el directorio; queda pendiente de verificar en admin.
+try { edb.exec(`ALTER TABLE team_registrations ADD COLUMN needs_verification INTEGER NOT NULL DEFAULT 0`); } catch (e) { /* ya existe */ }
 
 // ---- ajustes de temporada ----
 const DEFAULTS = {
@@ -259,8 +263,12 @@ function register(data) {
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'El email no parece válido.' };
   if (!(level >= 1 && level <= 7)) return { error: 'Indica tu nivel (de 1 a 7).' };
   if (data.consent !== '1') return { error: 'Tienes que aceptar el tratamiento de tus datos para inscribirte.' };
+  // Verificación suave (7-dic-2026): si móvil + nº de socio no coinciden con
+  // el directorio, la inscripción se guarda igual con needs_verification = 1
+  // y el admin la verifica antes de asignar. No se crea ninguna ficha.
   const v = verifyMember(memberNo, phone);
-  if (v.error) return { error: v.error };
+  const verified = !v.error;
+  const effectiveNo = verified ? v.member.member_no : memberNo;
   const teamId = data.team_id ? Number(data.team_id) : null;
   const secondTeamId = data.second_team_id ? Number(data.second_team_id) : null;
   if (teamId) {
@@ -275,15 +283,19 @@ function register(data) {
   }
   // La licencia y la cuota ya no se preguntan en el formulario (7-dic-2026):
   // se gestionan en recepción; se guardan con los valores por defecto.
+  const dup = edb.prepare('SELECT 1 FROM team_registrations WHERE member_no = ? AND season = ?')
+    .get(effectiveNo, season);
+  if (dup) return { error: 'Ya estás inscrito/a en los equipos federados esta temporada. Si quieres cambiar algo, contacta con recepción.' };
   const waitlist = !inscriptionOpen();
   try {
     const r = edb.prepare(`INSERT INTO team_registrations
       (season, member_no, name, phone, email, modality, team_id, second_team_id, level,
-       licence_mode, fee_mode, comments, status)
-      VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, 'recepcion', 'efectivo', ?, ?)`)
-      .run(season, v.member.member_no, name, phone, email, modality, teamId, secondTeamId,
-        Math.round(level * 4) / 4, (data.comments || '').trim(), waitlist ? 'lista_espera' : 'pendiente');
-    return { id: Number(r.lastInsertRowid), waitlist };
+       licence_mode, fee_mode, comments, status, needs_verification)
+      VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, 'recepcion', 'efectivo', ?, ?, ?)`)
+      .run(season, effectiveNo, name, phone, email, modality, teamId, secondTeamId,
+        Math.round(level * 4) / 4, (data.comments || '').trim(), waitlist ? 'lista_espera' : 'pendiente',
+        verified ? 0 : 1);
+    return { id: Number(r.lastInsertRowid), waitlist, needsVerification: !verified };
   } catch (e) {
     if (String(e.message).includes('UNIQUE')) return { error: 'Ya estás inscrito/a en los equipos federados esta temporada. Si quieres cambiar algo, contacta con recepción.' };
     throw e;
@@ -299,6 +311,7 @@ function listRegistrations({ f = 'todos', q = '', modality = '', team = '' } = {
   if (f === 'sin_equipo') sql += " AND status = 'pendiente' AND assigned_team_id IS NULL";
   if (f === 'sin_licencia') sql += ' AND licence_done = 0';
   if (f === 'sin_pagar') sql += ' AND fee_paid = 0';
+  if (f === 'sin_verificar') sql += ' AND needs_verification = 1';
   if (f === 'lista_espera') sql += " AND status = 'lista_espera'";
   if (f === 'asignados') sql += " AND status = 'asignado'";
   if (modality) { sql += ' AND modality = ?'; params.push(modality); }
@@ -327,13 +340,20 @@ function counts() {
     asignados: c("AND status = 'asignado'"),
     sinLicencia: c('AND licence_done = 0'), sinPagar: c('AND fee_paid = 0'),
     listaEspera: c("AND status = 'lista_espera'"),
+    sinVerificar: c('AND needs_verification = 1'),
   };
+}
+// Verificación de socio en admin: confirma que el nº + móvil son de un socio
+// real (o corrige el error). Sin verificar no se puede asignar a un equipo.
+function setMemberVerified(id, done) {
+  edb.prepare('UPDATE team_registrations SET needs_verification = ? WHERE id = ?').run(done ? 0 : 1, id);
 }
 // Reparto (solo Mathius, desde admin): asigna a un equipo (y opcionalmente
 // a un segundo) y marca la inscripción como asignada.
 function assign(id, teamId, secondTeamId) {
   const reg = getRegistration(id);
   if (!reg) return { error: 'Inscripción no encontrada.' };
+  if (reg.needs_verification) return { error: 'Primero verifica el socio en admin (móvil y nº de socio).' };
   const t = teamId ? getTeam(Number(teamId)) : null;
   if (teamId && (!t || !t.active)) return { error: 'El equipo no existe o no está activo.' };
   const t2 = secondTeamId ? getTeam(Number(secondTeamId)) : null;
@@ -348,6 +368,9 @@ function setStatus(id, status) {
   if (!STATUSES[status]) return { error: 'Estado no válido.' };
   const reg = getRegistration(id);
   if (!reg) return { error: 'Inscripción no encontrada.' };
+  if (status === 'asignado' && reg.needs_verification) {
+    return { error: 'Primero verifica el socio en admin (móvil y nº de socio).' };
+  }
   // Al rechazar o pasar a lista de espera se quita la asignación.
   if (status === 'rechazado' || status === 'lista_espera') {
     edb.prepare("UPDATE team_registrations SET status = ?, assigned_team_id = NULL, assigned_second_team_id = NULL WHERE id = ?").run(status, id);
@@ -387,5 +410,5 @@ module.exports = {
   memberNoMatches, verifyMember,
   LICENCE_MODES, FEE_MODES, STATUSES, statusName, feeDueCents,
   register, getRegistration, listRegistrations, counts, assign, setStatus, setLicence, setFeePaid,
-  removeRegistration, roster, countAssigned,
+  setMemberVerified, removeRegistration, roster, countAssigned,
 };

@@ -23,7 +23,8 @@
 <tbody>
 <% for (const r of regs) { %>
 <tr>
-  <td><strong><%= r.name %></strong><br><span class="small mut"><%= r.email || '' %></span></td>
+  <td><strong><%= r.name %></strong><br><span class="small mut"><%= r.email || '' %></span>
+    <% if (r.needs_verification) { %><br><span class="badge warn">⚠ Socio sin verificar</span><% } %></td>
   <td><%= r.member_no %><br><span class="small mut"><%= r.phone %></span></td>
   <td><%= r.assignedName || r.teamName || 'Sin equipo' %><br><span class="small mut"><%= statusName(r.status) %></span></td>
   <td><span class="small"><%= licenceModes[r.licence_mode] || r.licence_mode %></span><br>
