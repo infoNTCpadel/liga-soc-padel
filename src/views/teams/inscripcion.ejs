@@ -51,17 +51,6 @@
       </select>
       <span class="hint">Si juegas en 2 equipos, la cuota es de <%= eur(settings.fee_two_cents) %>.</span>
     </div>
-    <div class="field"><label>¿Cómo tramitarás la licencia? *</label>
-      <select name="licence_mode" required>
-        <% for (const [k, v] of Object.entries(licenceModes)) { %><option value="<%= k %>" <%= fsel('licence_mode', k) %>><%= v %></option><% } %>
-      </select>
-      <span class="hint">Licencia FCP: <%= eur(settings.licence_price_cents) %> aprox.</span>
-    </div>
-    <div class="field"><label>¿Cómo pagarás la cuota? *</label>
-      <select name="fee_mode" required>
-        <% for (const [k, v] of Object.entries(feeModes)) { %><option value="<%= k %>" <%= fsel('fee_mode', k) %>><%= v %></option><% } %>
-      </select>
-    </div>
     <div class="field"><label>¿Algo que comentar?</label><textarea name="comments" rows="3"><%= fv('comments') %></textarea></div>
     <div class="field"><label class="small"><input type="checkbox" name="consent" value="1" <%= fv('consent') === '1' ? 'checked' : '' %> required> Acepto que el club use mis datos para gestionar mi inscripción en los equipos federados. *</label></div>
     <p><button class="btn" type="submit"><%= open ? 'Enviar inscripción' : 'Apuntarme a la lista de espera' %></button></p>

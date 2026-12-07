@@ -59,14 +59,13 @@ router.get('/inscripcion', (req, res) => {
     ok: req.query.ok === '1', waitlist: req.query.lista === '1',
     error: req.query.error || null,
     eur: T.eur, fmtDate: T.fmtDate, modalityName: T.modalityName,
-    licenceModes: T.LICENCE_MODES, feeModes: T.FEE_MODES,
   });
 });
 
 router.post('/inscripcion', (req, res) => {
   const b = req.body;
   const FORM_KEYS = ['name', 'member_no', 'phone', 'email', 'modality', 'team_id', 'second_team_id',
-    'level', 'licence_mode', 'fee_mode', 'comments', 'consent'];
+    'level', 'comments', 'consent'];
   const back = (msg) => {
     req.session.teamForm = { values: Object.fromEntries(FORM_KEYS.filter(k => b[k] !== undefined).map(k => [k, b[k]])) };
     res.redirect('/equipos/inscripcion?error=' + encodeURIComponent(msg));
@@ -74,8 +73,7 @@ router.post('/inscripcion', (req, res) => {
   const r = T.register({
     name: b.name, member_no: b.member_no, phone: b.phone, email: b.email,
     modality: b.modality, team_id: b.team_id || null, second_team_id: b.second_team_id || null,
-    level: b.level, licence_mode: b.licence_mode, fee_mode: b.fee_mode,
-    comments: b.comments, consent: b.consent,
+    level: b.level, comments: b.comments, consent: b.consent,
   });
   if (r.error) return back(r.error);
   res.redirect('/equipos/inscripcion?ok=1' + (r.waitlist ? '&lista=1' : ''));
