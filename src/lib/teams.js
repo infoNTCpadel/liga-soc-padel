@@ -255,7 +255,7 @@ function register(data) {
   const phone = (data.phone || '').trim();
   const memberNo = (data.member_no || '').trim();
   const email = (data.email || '').trim();
-  const modality = data.modality === 'veteranos' ? 'veteranos' : 'absoluto';
+  let modality = data.modality === 'veteranos' ? 'veteranos' : 'absoluto';
   const level = parseFloat(data.level);
   if (!name) return { error: 'Falta tu nombre y apellidos.' };
   if (!L.validSpanishMobile(phone)) return { error: 'El teléfono no parece un móvil válido (9 dígitos, empieza por 6 o 7).' };
@@ -274,7 +274,9 @@ function register(data) {
   if (teamId) {
     const t = getTeam(teamId);
     if (!t || !t.active) return { error: 'El equipo elegido no existe o no está activo.' };
-    if (t.modality !== modality) return { error: 'El equipo elegido no es de esa modalidad.' };
+    // Todos los equipos salen en el desplegable (14-dic-2026): la modalidad
+    // de la inscripción es la del equipo elegido. Sin equipo, la del formulario.
+    modality = t.modality;
   }
   if (secondTeamId) {
     const t = getTeam(secondTeamId);

@@ -44,13 +44,21 @@
     <div class="field"><label>Equipo que quieres jugar</label>
       <select name="team_id" id="f-team">
         <option value="">Sin equipo asignado (soy nuevo/a)</option>
-        <% for (const t of teams) { %><option value="<%= t.id %>" data-mod="<%= t.modality %>" <%= fsel('team_id', t.id) %>><%= t.name %><% if (t.category) { %> (<%= t.category %> categoría)<% } %> — <%= modalityName(t.modality) %></option><% } %>
+        <% for (const m of ['absoluto', 'veteranos']) { %>
+        <optgroup label="<%= modalityName(m) %>">
+          <% for (const t of teams.filter(x => x.modality === m)) { %><option value="<%= t.id %>" <%= fsel('team_id', t.id) %>><%= t.name %><% if (t.category) { %> (<%= t.category %> categoría)<% } %></option><% } %>
+        </optgroup>
+        <% } %>
       </select>
     </div>
     <div class="field"><label>Segundo equipo (opcional)</label>
       <select name="second_team_id" id="f-team2">
         <option value="">Ninguno</option>
-        <% for (const t of teams) { %><option value="<%= t.id %>" data-mod="<%= t.modality %>" <%= fsel('second_team_id', t.id) %>><%= t.name %><% if (t.category) { %> (<%= t.category %> categoría)<% } %> — <%= modalityName(t.modality) %></option><% } %>
+        <% for (const m of ['absoluto', 'veteranos']) { %>
+        <optgroup label="<%= modalityName(m) %>">
+          <% for (const t of teams.filter(x => x.modality === m)) { %><option value="<%= t.id %>" <%= fsel('second_team_id', t.id) %>><%= t.name %><% if (t.category) { %> (<%= t.category %> categoría)<% } %></option><% } %>
+        </optgroup>
+        <% } %>
       </select>
       <span class="hint">Si juegas en 2 equipos, la cuota es de <%= eur(settings.fee_two_cents) %>.</span>
     </div>
@@ -78,21 +86,5 @@ document.getElementById('rec-btn').addEventListener('click', async () => {
     }
   } catch (e) { msg.textContent = 'No se pudo comprobar. Revisa los datos.'; }
 });
-// El desplegable de equipos solo muestra los de la modalidad elegida.
-(function () {
-  const mod = document.getElementById('f-modality');
-  const filter = () => {
-    for (const id of ['f-team', 'f-team2']) {
-      const sel = document.getElementById(id);
-      for (const o of sel.options) {
-        if (!o.value) continue;
-        o.hidden = o.dataset.mod !== mod.value;
-        if (o.hidden && o.selected) sel.value = '';
-      }
-    }
-  };
-  mod.addEventListener('change', filter);
-  filter();
-})();
 </script>
 <% } %>

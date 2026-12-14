@@ -77,6 +77,7 @@ srv.on('error', e => { console.log('FALLO: no arranca', e.message); process.exit
   ok(r.text.includes('/equipos/inscripcion'), 'GET /equipos enlaza a la inscripción');
   r = await pub.req('GET', '/equipos/inscripcion');
   ok(r.statusCode === 200 && r.text.includes('Nº de socio') && r.text.includes('Reconocerme'), 'GET /equipos/inscripcion muestra el formulario');
+  ok(r.text.includes('<optgroup') && r.text.includes('Femenino A') && r.text.includes('Veteranos A') && r.text.includes('Veteranas A'), 'desplegable con todos los equipos agrupados por modalidad');
 
   // 3. Reconocimiento móvil + nº de socio.
   r = await pub.req('GET', '/equipos/api/reconocer?phone=600111222&member_no=100');
@@ -213,6 +214,16 @@ srv.on('error', e => { console.log('FALLO: no arranca', e.message); process.exit
   ok(r.text.includes('Dani Prueba'), 'ficha pública muestra a Dani tras verificar y asignar');
   r = await admin.req('GET', '/admin/equipos/csv?f=sin_verificar');
   ok(r.text.includes('Elena Prueba') && !r.text.includes('Dani Prueba'), 'CSV sin verificar solo lleva a Elena');
+
+  // 19. Todos los equipos en el desplegable: equipo de otra modalidad y
+  // segundo equipo de la contraria; la modalidad sale del equipo elegido.
+  await admin.req('POST', '/admin/equipos/ajustes', { season: '2027', inscription_open: '1',
+    open_date: '', close_date: '', fee_one: '25,00', fee_two: '30,00', licence_price: '56,00', pay_deadline: '2027-02-01' });
+  r = await pub.req('POST', '/equipos/inscripcion', { name: 'Fede Prueba', member_no: '401', phone: '600777888',
+    email: '', modality: 'absoluto', team_id: String(vetA), second_team_id: String(femA), level: '4', consent: '1' });
+  ok(r.statusCode === 302 && r.location.includes('ok=1'), 'inscripción con equipo de otra modalidad no da error');
+  reg = mdb("SELECT * FROM team_registrations WHERE member_no = '401'")[0];
+  ok(reg.modality === 'veteranos' && reg.team_id === vetA && reg.second_team_id === femA, 'modalidad derivada del equipo y segundo equipo de la otra modalidad');
 
   console.log(`\nrun41: ${pass} OK, ${fail} FALLOS`);
   srv.kill(); process.exit(fail ? 1 : 0);
