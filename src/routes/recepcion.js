@@ -128,6 +128,8 @@ router.post('/pago', (req, res) => {
 
 // ---- Equipos federados: marcar cuota pagada y licencia tramitada ----
 // Solo control de cobros: recepción no asigna equipos ni cambia estados.
+// La equipación sí la lleva recepción (tallas, prendas, tandas y entregas).
+router.use('/equipos/equipacion', require('./teams-kit')('/recepcion/equipos/equipacion'));
 router.get('/equipos', (req, res) => {
   const f = req.query.f === 'todos' ? 'todos' : 'pendientes';
   const q = (req.query.q || '').trim();

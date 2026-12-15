@@ -1,0 +1,197 @@
+<h1>Equipos federados — Equipación</h1>
+<p class="small"><a href="<%= base.startsWith('/admin') ? '/admin/equipos' : '/recepcion/equipos' %>">← Equipos federados</a></p>
+
+<% if (error) { %><div class="alert error"><%= error %></div><% } %>
+
+<p>
+  <a class="btn small <%= tab === 'pendientes' ? '' : 'ghost' %>" href="<%= base %>?tab=pendientes">⏳ Pendientes (<%= counts.pendiente %>)</a>
+  <a class="btn small <%= tab === 'en_produccion' ? '' : 'ghost' %>" href="<%= base %>?tab=en_produccion">🔵 En producción (<%= counts.en_produccion %>)</a>
+  <a class="btn small <%= tab === 'listos' ? '' : 'ghost' %>" href="<%= base %>?tab=listos">🟣 Listos (<%= counts.listo %>)</a>
+  <a class="btn small <%= tab === 'entregados' ? '' : 'ghost' %>" href="<%= base %>?tab=entregados">✅ Entregados (<%= counts.entregado %>)</a>
+  <a class="btn small <%= tab === 'anadir' ? '' : 'ghost' %>" href="<%= base %>?tab=anadir">＋ Añadir</a>
+</p>
+
+<% if (tab === 'pendientes') { %>
+  <p class="small mut">Prendas apuntadas que aún no se han enviado a producir. Marca las que salen en esta tanda y pulsa «Enviar a producir»: quedan agrupadas en un pedido.</p>
+  <% if (!items.length) { %><div class="card"><p class="mut">No hay prendas pendientes. Añade prendas desde la pestaña «＋ Añadir».</p></div><% } else { %>
+  <div class="card">
+    <h3>Resumen de tallas (pendientes)</h3>
+    <% for (const g of summary) { %>
+      <p><strong><%= g.label %>:</strong> <%= g.sizes.map(s => s.size + ' ×' + s.count).join(', ') %></p>
+    <% } %>
+    <textarea id="resumen-pendientes" rows="<%= summary.length + 2 %>" readonly style="width:100%"><%= summaryText %></textarea>
+    <p><button type="button" class="btn small ghost" onclick="copiarResumen('resumen-pendientes', this)">📋 Copiar resumen</button></p>
+  </div>
+  <form method="post" action="<%= base %>/enviar">
+    <div class="card"><div class="tblwrap"><table class="tbl">
+    <thead><tr><th></th><th>Jugador/a</th><th>Equipo</th><th>Prenda</th><th></th></tr></thead>
+    <tbody>
+    <% for (const it of items) { %>
+    <tr>
+      <td><input type="checkbox" name="itemId" value="<%= it.id %>" checked></td>
+      <td><strong><%= it.playerName %></strong><br><span class="small mut">nº <%= it.member_no %></span></td>
+      <td><%= it.teamName || 'Sin equipo' %></td>
+      <td><%= garments[it.garment] %> · Talla <%= it.size %></td>
+      <td><button class="btn small ghost" type="submit" formaction="<%= base %>/prenda/<%= it.id %>/borrar" formnovalidate title="Borrar prenda pendiente">🗑</button></td>
+    </tr>
+    <% } %>
+    </tbody></table></div></div>
+    <p><button class="btn" type="submit">Enviar a producir las marcadas →</button></p>
+  </form>
+  <% } %>
+<% } %>
+
+<% if (tab === 'en_produccion') { %>
+  <% if (!orders.length) { %><div class="card"><p class="mut">No hay prendas en producción.</p></div><% } %>
+  <% for (const o of orders) { %>
+  <div class="card">
+    <h3><%= o.label %> <span class="small mut">(<%= o.items.length %> prendas)</span></h3>
+    <div class="tblwrap"><table class="tbl">
+    <thead><tr><th>Jugador/a</th><th>Equipo</th><th>Prenda</th><th></th></tr></thead>
+    <tbody>
+    <% for (const it of o.items) { %>
+    <tr>
+      <td><strong><%= it.playerName %></strong><br><span class="small mut">nº <%= it.member_no %></span></td>
+      <td><%= it.teamName || 'Sin equipo' %></td>
+      <td><%= garments[it.garment] %> · Talla <%= it.size %></td>
+      <td>
+        <form method="post" action="<%= base %>/prenda/<%= it.id %>/avanzar" style="display:inline">
+          <input type="hidden" name="tab" value="en_produccion">
+          <button class="btn small ghost" type="submit" title="Marcar lista">✓ Lista</button>
+        </form>
+        <form method="post" action="<%= base %>/prenda/<%= it.id %>/retroceder" style="display:inline">
+          <input type="hidden" name="tab" value="en_produccion">
+          <button class="btn small ghost" type="submit" title="Volver a pendientes">↩</button>
+        </form>
+      </td>
+    </tr>
+    <% } %>
+    </tbody></table></div>
+    <textarea id="resumen-pedido-<%= o.id || 0 %>" rows="4" readonly style="width:100%"><%= o.summaryText %></textarea>
+    <p>
+      <button type="button" class="btn small ghost" onclick="copiarResumen('resumen-pedido-<%= o.id || 0 %>', this)">📋 Copiar resumen</button>
+      <% if (o.id) { %>
+      <form method="post" action="<%= base %>/pedido/<%= o.id %>/recibido" style="display:inline">
+        <button class="btn small" type="submit">✓ Pedido recibido (todo a Listos)</button>
+      </form>
+      <% } %>
+    </p>
+  </div>
+  <% } %>
+<% } %>
+
+<% if (tab === 'listos') { %>
+  <p class="small mut">Prendas hechas, esperando a que el jugador/a las recoja en recepción.</p>
+  <% if (!items.length) { %><div class="card"><p class="mut">No hay prendas listas para entregar.</p></div><% } else { %>
+  <div class="card"><div class="tblwrap"><table class="tbl">
+  <thead><tr><th>Jugador/a</th><th>Equipo</th><th>Prenda</th><th></th></tr></thead>
+  <tbody>
+  <% for (const it of items) { %>
+  <tr>
+    <td><strong><%= it.playerName %></strong><br><span class="small mut">nº <%= it.member_no %></span></td>
+    <td><%= it.teamName || 'Sin equipo' %></td>
+    <td><%= garments[it.garment] %> · Talla <%= it.size %><% if (it.orderLabel) { %><br><span class="small mut"><%= it.orderLabel %></span><% } %></td>
+    <td>
+      <form method="post" action="<%= base %>/prenda/<%= it.id %>/avanzar" style="display:inline">
+        <input type="hidden" name="tab" value="listos">
+        <button class="btn small" type="submit">✓ Entregada</button>
+      </form>
+      <form method="post" action="<%= base %>/prenda/<%= it.id %>/retroceder" style="display:inline">
+        <input type="hidden" name="tab" value="listos">
+        <button class="btn small ghost" type="submit" title="Volver a producción">↩</button>
+      </form>
+    </td>
+  </tr>
+  <% } %>
+  </tbody></table></div></div>
+  <% } %>
+<% } %>
+
+<% if (tab === 'entregados') { %>
+  <% if (!items.length) { %><div class="card"><p class="mut">Todavía no se ha entregado ninguna prenda.</p></div><% } else { %>
+  <div class="card"><div class="tblwrap"><table class="tbl">
+  <thead><tr><th>Jugador/a</th><th>Equipo</th><th>Prenda</th><th>Entregada</th><th></th></tr></thead>
+  <tbody>
+  <% for (const it of items) { %>
+  <tr>
+    <td><strong><%= it.playerName %></strong><br><span class="small mut">nº <%= it.member_no %></span></td>
+    <td><%= it.teamName || 'Sin equipo' %></td>
+    <td><%= garments[it.garment] %> · Talla <%= it.size %></td>
+    <td class="small mut"><%= (it.updated_at || '').slice(0, 10) %></td>
+    <td>
+      <form method="post" action="<%= base %>/prenda/<%= it.id %>/retroceder" style="display:inline">
+        <input type="hidden" name="tab" value="entregados">
+        <button class="btn small ghost" type="submit" title="Volver a Listos">↩</button>
+      </form>
+    </td>
+  </tr>
+  <% } %>
+  </tbody></table></div></div>
+  <% } %>
+<% } %>
+
+<% if (tab === 'anadir') { %>
+  <p class="small mut">Apunta las tallas de cada jugador/a y añade las prendas que ha pedido: quedan pendientes hasta enviarlas a producir en una tanda. Cada prenda va independiente.</p>
+  <form method="get" action="<%= base %>" class="card">
+    <input type="hidden" name="tab" value="anadir">
+    <div class="field"><label>Buscar jugador/a (nombre o nº de socio)</label><input type="text" name="q" value="<%= q %>"></div>
+    <p><button class="btn small" type="submit">Buscar</button></p>
+  </form>
+  <% if (!players.length) { %><div class="card"><p class="mut">Sin jugadores que coincidan.</p></div><% } %>
+  <% for (const p of players) { %>
+  <div class="card">
+    <p><strong><%= p.name %></strong> <span class="small mut">nº <%= p.member_no %> · <%= p.teamName || 'Sin equipo' %></span></p>
+    <form method="post" action="<%= base %>/tallas/<%= p.id %>">
+      <div class="row2">
+        <div class="field"><label>Talla camiseta</label>
+          <select name="shirt_size">
+            <option value="">— sin talla —</option>
+            <% for (const s of garmentSizes.camiseta) { %><option value="<%= s %>" <%= p.shirt_size === s ? 'selected' : '' %>><%= s %></option><% } %>
+          </select>
+        </div>
+        <div class="field"><label>Talla pantalón</label>
+          <select name="pants_size">
+            <option value="">— sin talla —</option>
+            <% for (const s of garmentSizes.pantalon) { %><option value="<%= s %>" <%= p.pants_size === s ? 'selected' : '' %>><%= s %></option><% } %>
+          </select>
+        </div>
+      </div>
+      <div class="row2">
+        <div class="field"><label>Talla sudadera</label>
+          <select name="hoodie_size">
+            <option value="">— sin talla —</option>
+            <% for (const s of garmentSizes.sudadera) { %><option value="<%= s %>" <%= p.hoodie_size === s ? 'selected' : '' %>><%= s %></option><% } %>
+          </select>
+        </div>
+        <div class="field"><label>&nbsp;</label><button class="btn small ghost" type="submit">Guardar tallas</button></div>
+      </div>
+    </form>
+    <p>
+      <% for (const g of Object.keys(garments)) { const info = p.garments[g]; %>
+        <% if (info.openStatus) { %>
+          <span class="badge <%= info.openStatus === 'listo' ? 'ok' : 'pending' %>"><%= garments[g] %> <%= info.size || '' %> · <%= kitStatuses[info.openStatus] %></span>
+        <% } else if (!info.size) { %>
+          <span class="badge"><%= garments[g] %> · sin talla</span>
+        <% } else { %>
+          <form method="post" action="<%= base %>/anadir" style="display:inline">
+            <input type="hidden" name="registration_id" value="<%= p.id %>">
+            <input type="hidden" name="garment" value="<%= g %>">
+            <button class="btn small" type="submit">＋ <%= garments[g] %> <%= info.size %></button>
+          </form>
+          <% if (info.delivered) { %><span class="small mut">✓ ya entregada una</span><% } %>
+        <% } %>
+      <% } %>
+    </p>
+  </div>
+  <% } %>
+<% } %>
+
+<script>
+function copiarResumen(id, btn) {
+  const ta = document.getElementById(id);
+  const hecho = () => { const t = btn.textContent; btn.textContent = '✓ Copiado'; setTimeout(() => btn.textContent = t, 1500); };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(ta.value).then(hecho).catch(() => { ta.select(); document.execCommand('copy'); hecho(); });
+  } else { ta.select(); document.execCommand('copy'); hecho(); }
+}
+</script>

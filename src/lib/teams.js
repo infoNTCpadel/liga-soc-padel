@@ -61,6 +61,32 @@ CREATE INDEX IF NOT EXISTS idx_teamreg_team ON team_registrations(assigned_team_
 // Sin reconocimiento (7-dic-2026): el socio se puede apuntar aunque su móvil
 // + nº no coincidan con el directorio; queda pendiente de verificar en admin.
 try { edb.exec(`ALTER TABLE team_registrations ADD COLUMN needs_verification INTEGER NOT NULL DEFAULT 0`); } catch (e) { /* ya existe */ }
+// Equipación (Fase 2, 15-dic-2026): tallas en la ficha del jugador y control
+// por prenda igual que en la Academia (pendiente → en producción → listo →
+// entregado, con tandas «Pedido N · fecha» y resumen de tallas).
+for (const col of ['shirt_size', 'pants_size', 'hoodie_size']) {
+  try { edb.exec(`ALTER TABLE team_registrations ADD COLUMN ${col} TEXT`); } catch (e) { /* ya existe */ }
+}
+edb.exec(`
+CREATE TABLE IF NOT EXISTS team_kit_orders (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  label TEXT NOT NULL,
+  sent_at TEXT NOT NULL DEFAULT (datetime('now')),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS team_kit_items (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  registration_id INTEGER NOT NULL REFERENCES team_registrations(id) ON DELETE CASCADE,
+  garment TEXT NOT NULL,
+  size TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pendiente',
+  order_id INTEGER REFERENCES team_kit_orders(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_teamkit_status ON team_kit_items(status);
+CREATE INDEX IF NOT EXISTS idx_teamkit_reg ON team_kit_items(registration_id);
+`);
 
 // ---- ajustes de temporada ----
 const DEFAULTS = {
@@ -405,6 +431,182 @@ function countAssigned(teamId) {
     .get(getSetting('season'), teamId, teamId).c;
 }
 
+// ---- Equipación (igual que en la Academia) ----
+// Una fila por jugador y prenda: pendiente (falta enviar a producir) →
+// en_produccion (en una tanda) → listo (hecha, pendiente de entregar) →
+// entregado. Solo una prenda abierta por jugador y prenda; la talla se
+// congela al pedirla. Las tallas viven en la ficha (team_registrations).
+const GARMENTS = { camiseta: 'Camiseta', pantalon: 'Pantalón', sudadera: 'Sudadera' };
+const SIZE_OPTIONS = ['4A', '6A', '8A', '10A', '12A', '14A', 'XS', 'S', 'M', 'L', 'XL', 'XXL'];
+const GARMENT_SIZES = {
+  camiseta: [...SIZE_OPTIONS, 'Sin Mangas XS', 'Sin Mangas S', 'Sin Mangas M', 'Sin Mangas L', 'Sin Mangas XL'],
+  pantalon: [...SIZE_OPTIONS, 'falda-S', 'falda-M', 'falda-L'],
+  sudadera: SIZE_OPTIONS,
+};
+const KIT_STATUSES = {
+  pendiente: 'Pendiente', en_produccion: 'En producción', listo: 'Listo', entregado: 'Entregado',
+};
+const KIT_NEXT = { pendiente: 'en_produccion', en_produccion: 'listo', listo: 'entregado', entregado: null };
+const KIT_PREV = { pendiente: null, en_produccion: 'pendiente', listo: 'en_produccion', entregado: 'listo' };
+const SIZE_COL = { camiseta: 'shirt_size', pantalon: 'pants_size', sudadera: 'hoodie_size' };
+
+function setSizes(regId, { shirt_size, pants_size, hoodie_size }) {
+  const reg = getRegistration(regId);
+  if (!reg) return { error: 'Inscripción no encontrada.' };
+  const vals = { camiseta: shirt_size, pantalon: pants_size, sudadera: hoodie_size };
+  for (const g of Object.keys(GARMENTS)) {
+    const v = (vals[g] || '').trim();
+    if (v && !GARMENT_SIZES[g].includes(v)) return { error: `Talla no válida para ${GARMENTS[g].toLowerCase()}.` };
+    vals[g] = v || null;
+  }
+  edb.prepare('UPDATE team_registrations SET shirt_size = ?, pants_size = ?, hoodie_size = ? WHERE id = ?')
+    .run(vals.camiseta, vals.pantalon, vals.sudadera, regId);
+  return {};
+}
+function addKitItem(regId, garment) {
+  if (!GARMENTS[garment]) return { error: 'Prenda no válida.' };
+  const reg = getRegistration(regId);
+  if (!reg) return { error: 'Inscripción no encontrada.' };
+  const size = reg[SIZE_COL[garment]];
+  if (!size) return { error: `Apunta primero la talla de ${GARMENTS[garment].toLowerCase()} de ${reg.name}.` };
+  const open = edb.prepare(
+    "SELECT 1 FROM team_kit_items WHERE registration_id = ? AND garment = ? AND status != 'entregado'")
+    .get(regId, garment);
+  if (open) return { error: `${reg.name} ya tiene una prenda de ${GARMENTS[garment].toLowerCase()} sin entregar.` };
+  const r = edb.prepare(
+    'INSERT INTO team_kit_items(registration_id, garment, size) VALUES(?, ?, ?)').run(regId, garment, size);
+  return { id: Number(r.lastInsertRowid) };
+}
+function sendKitOrder(ids) {
+  const clean = [...new Set((ids || []).map(Number).filter(Boolean))];
+  if (!clean.length) return { error: 'Selecciona al menos una prenda pendiente.' };
+  const ph = clean.map(() => '?').join(',');
+  const items = edb.prepare(
+    `SELECT id FROM team_kit_items WHERE id IN (${ph}) AND status = 'pendiente'`).all(...clean);
+  if (!items.length) return { error: 'Ninguna de las prendas seleccionadas está pendiente.' };
+  const n = edb.prepare('SELECT COUNT(*) c FROM team_kit_orders').get().c + 1;
+  const meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  const hoy = new Date();
+  const label = `Pedido ${n} · ${hoy.getDate()} ${meses[hoy.getMonth()]}`;
+  edb.exec('BEGIN');
+  try {
+    const o = edb.prepare('INSERT INTO team_kit_orders(label) VALUES(?)').run(label);
+    const orderId = Number(o.lastInsertRowid);
+    const upd = edb.prepare(
+      "UPDATE team_kit_items SET status = 'en_produccion', order_id = ?, updated_at = datetime('now') WHERE id = ?");
+    for (const it of items) upd.run(orderId, it.id);
+    edb.exec('COMMIT');
+    return { id: orderId, label, count: items.length };
+  } catch (e) {
+    edb.exec('ROLLBACK');
+    throw e;
+  }
+}
+function receiveKitOrder(orderId) {
+  edb.prepare(
+    "UPDATE team_kit_items SET status = 'listo', updated_at = datetime('now') WHERE order_id = ? AND status = 'en_produccion'")
+    .run(orderId);
+  return {};
+}
+function advanceKitItem(id) {
+  const it = edb.prepare('SELECT * FROM team_kit_items WHERE id = ?').get(id);
+  if (!it) return { error: 'Prenda no encontrada.' };
+  if (it.status === 'pendiente') return { error: 'Las prendas pendientes salen en una tanda (Enviar a producir).' };
+  const next = KIT_NEXT[it.status];
+  if (!next) return { error: 'La prenda ya está entregada.' };
+  edb.prepare("UPDATE team_kit_items SET status = ?, updated_at = datetime('now') WHERE id = ?").run(next, id);
+  return {};
+}
+function revertKitItem(id) {
+  const it = edb.prepare('SELECT * FROM team_kit_items WHERE id = ?').get(id);
+  if (!it) return { error: 'Prenda no encontrada.' };
+  const prev = KIT_PREV[it.status];
+  if (!prev) return { error: 'La prenda ya está pendiente.' };
+  if (prev === 'pendiente') {
+    edb.prepare("UPDATE team_kit_items SET status = 'pendiente', order_id = NULL, updated_at = datetime('now') WHERE id = ?").run(id);
+  } else {
+    edb.prepare("UPDATE team_kit_items SET status = ?, updated_at = datetime('now') WHERE id = ?").run(prev, id);
+  }
+  return {};
+}
+function deleteKitItem(id) {
+  const r = edb.prepare("DELETE FROM team_kit_items WHERE id = ? AND status = 'pendiente'").run(id);
+  if (!r.changes) return { error: 'Solo se puede borrar una prenda pendiente.' };
+  return {};
+}
+function listKitItems(status) {
+  return edb.prepare(`SELECT k.*, r.name AS playerName, r.member_no,
+      COALESCE(t1.name, t2.name) AS teamName, o.label AS orderLabel
+    FROM team_kit_items k
+    JOIN team_registrations r ON r.id = k.registration_id
+    LEFT JOIN teams t1 ON t1.id = r.assigned_team_id
+    LEFT JOIN teams t2 ON t2.id = r.team_id
+    LEFT JOIN team_kit_orders o ON o.id = k.order_id
+    WHERE r.season = ? AND k.status = ?
+    ORDER BY r.name, k.garment`).all(getSetting('season'), status);
+}
+function kitCounts() {
+  const c = (s) => edb.prepare(`SELECT COUNT(*) c FROM team_kit_items k
+    JOIN team_registrations r ON r.id = k.registration_id
+    WHERE r.season = ? AND k.status = ?`).get(getSetting('season'), s).c;
+  return { pendiente: c('pendiente'), en_produccion: c('en_produccion'), listo: c('listo'), entregado: c('entregado') };
+}
+// Resumen por prenda y talla, en el orden de los desplegables.
+function kitSummary(items) {
+  const out = [];
+  for (const g of Object.keys(GARMENTS)) {
+    const mine = items.filter(i => i.garment === g);
+    if (!mine.length) continue;
+    const counts = new Map();
+    for (const i of mine) counts.set(i.size, (counts.get(i.size) || 0) + 1);
+    const ordered = [...GARMENT_SIZES[g]];
+    for (const s of counts.keys()) if (!ordered.includes(s)) ordered.push(s);
+    const sizes = ordered.filter(s => counts.has(s)).map(s => ({ size: s, count: counts.get(s) }));
+    if (sizes.length) out.push({ garment: g, label: GARMENTS[g], sizes });
+  }
+  return out;
+}
+function kitSummaryText(summary, title) {
+  const lines = [title];
+  let total = 0;
+  for (const g of summary) {
+    total += g.sizes.reduce((n, s) => n + s.count, 0);
+    lines.push(`${g.label}: ${g.sizes.map(s => `${s.size} ×${s.count}`).join(', ')}`);
+  }
+  lines.push(`Total: ${total} ${total === 1 ? 'prenda' : 'prendas'}`);
+  return lines.join('\n');
+}
+// Jugadores de la temporada para la pestaña Añadir, con tallas y estado de
+// cada prenda (abierta o entregada).
+function kitPlayers(q = '') {
+  const regs = edb.prepare(`SELECT r.*, COALESCE(t1.name, t2.name) AS teamName
+    FROM team_registrations r
+    LEFT JOIN teams t1 ON t1.id = r.assigned_team_id
+    LEFT JOIN teams t2 ON t2.id = r.team_id
+    WHERE r.season = ? AND r.status != 'rechazado'
+    ORDER BY r.name`).all(getSetting('season'));
+  const items = edb.prepare(`SELECT k.* FROM team_kit_items k
+    JOIN team_registrations r ON r.id = k.registration_id WHERE r.season = ?`).all(getSetting('season'));
+  const byReg = new Map();
+  for (const it of items) {
+    if (!byReg.has(it.registration_id)) byReg.set(it.registration_id, []);
+    byReg.get(it.registration_id).push(it);
+  }
+  const query = (q || '').trim().toLowerCase();
+  return regs
+    .filter(r => !query || r.name.toLowerCase().includes(query) || String(r.member_no).toLowerCase().includes(query))
+    .map(r => {
+      const mine = byReg.get(r.id) || [];
+      const garments = {};
+      for (const g of Object.keys(GARMENTS)) {
+        const open = mine.find(i => i.garment === g && i.status !== 'entregado');
+        const delivered = mine.some(i => i.garment === g && i.status === 'entregado');
+        garments[g] = { size: r[SIZE_COL[g]], openStatus: open ? open.status : null, delivered };
+      }
+      return { ...r, garments };
+    });
+}
+
 module.exports = {
   getSetting, setSetting, getSettings, eur, fmtDate, inscriptionOpen,
   MODALITIES, modalityName, SEXES, sexName,
@@ -414,4 +616,7 @@ module.exports = {
   LICENCE_MODES, FEE_MODES, STATUSES, statusName, feeDueCents,
   register, getRegistration, listRegistrations, counts, assign, setStatus, setLicence, setFeePaid,
   setMemberVerified, removeRegistration, roster, countAssigned,
+  GARMENTS, GARMENT_SIZES, KIT_STATUSES, setSizes, addKitItem, sendKitOrder, receiveKitOrder,
+  advanceKitItem, revertKitItem, deleteKitItem, listKitItems, kitCounts, kitSummary,
+  kitSummaryText, kitPlayers,
 };

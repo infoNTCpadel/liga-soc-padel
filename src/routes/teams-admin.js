@@ -14,6 +14,7 @@ function requireAdmin(req, res, next) {
   next();
 }
 router.use(requireAdmin);
+router.use('/equipacion', require('./teams-kit')('/admin/equipos/equipacion'));
 
 // Euros escritos en el formulario → céntimos
 function toCents(v) {
