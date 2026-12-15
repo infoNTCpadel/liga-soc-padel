@@ -75,9 +75,11 @@ srv.on('error', e => { console.log('FALLO: no arranca', e.message); process.exit
   r = await pub.req('GET', '/equipos');
   ok(r.statusCode === 200 && r.text.includes('Masculino A') && r.text.includes('Femenino A'), 'GET /equipos lista los 10 equipos');
   ok(r.text.includes('/equipos/inscripcion'), 'GET /equipos enlaza a la inscripción');
+  ok(r.text.includes('fcpadel.cat') && r.text.includes('el club no la tramita'), 'GET /equipos aclara que la licencia la tramita cada jugador/a en fcpadel.cat');
   r = await pub.req('GET', '/equipos/inscripcion');
   ok(r.statusCode === 200 && r.text.includes('Nº de socio') && r.text.includes('Reconocerme'), 'GET /equipos/inscripcion muestra el formulario');
   ok(r.text.includes('<optgroup') && r.text.includes('Femenino A') && r.text.includes('Veteranos A') && r.text.includes('Veteranas A'), 'desplegable con todos los equipos agrupados por modalidad');
+  ok(r.text.includes('fcpadel.cat') && r.text.includes('el club no la tramita'), 'formulario aclara que la licencia la tramita cada jugador/a en fcpadel.cat');
 
   // 3. Reconocimiento móvil + nº de socio.
   r = await pub.req('GET', '/equipos/api/reconocer?phone=600111222&member_no=100');

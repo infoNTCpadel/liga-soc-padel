@@ -9,7 +9,7 @@
   <% if (waitlist) { %>
     <p>La inscripción estaba cerrada: quedas en la <strong>lista de espera</strong>. Te avisaremos si se abre una plaza.</p>
   <% } else { %>
-    <p>Tu inscripción está registrada como <strong>pendiente de asignar</strong>. El club te confirmará tu equipo. La cuota y la licencia se gestionan en recepción.</p>
+    <p>Tu inscripción está registrada como <strong>pendiente de asignar</strong>. El club te confirmará tu equipo. La cuota se paga en recepción; la licencia FCP la tienes que tramitar tú en <a href="https://www.fcpadel.cat" target="_blank" rel="noopener">fcpadel.cat</a>.</p>
   <% } %>
   <% if (verificar) { %>
     <p><strong>No te hemos reconocido como socio/a con esos datos:</strong> revisaremos tu ficha en el club antes de asignarte equipo. Si tu nº de socio o tu móvil han cambiado, avisa en recepción.</p>
@@ -19,7 +19,7 @@
 <% } else { %>
 <div class="card" style="max-width: 640px">
   <% if (!open) { %><div class="alert info">La inscripción está cerrada: tu solicitud entrará en la <strong>lista de espera</strong>.</div><% } %>
-  <p class="small mut">Para inscribirte tienes que ser socio/a del club. Escribe tu móvil y tu nº de socio y pulsa «Reconocerme»: si coinciden con tu ficha, rellenamos tu nombre y tu nivel solos. Si no te reconoce, puedes apuntarte igualmente: revisaremos tu ficha en el club antes de asignarte equipo. Cuota: <strong><%= eur(settings.fee_one_cents) %></strong> (1 equipo) · <strong><%= eur(settings.fee_two_cents) %></strong> (2 equipos)<% if (settings.pay_deadline) { %> · antes del <%= fmtDate(settings.pay_deadline) %><% } %>.</p>
+  <p class="small mut">Para inscribirte tienes que ser socio/a del club. Escribe tu móvil y tu nº de socio y pulsa «Reconocerme»: si coinciden con tu ficha, rellenamos tu nombre y tu nivel solos. Si no te reconoce, puedes apuntarte igualmente: revisaremos tu ficha en el club antes de asignarte equipo. Cuota: <strong><%= eur(settings.fee_one_cents) %></strong> (1 equipo) · <strong><%= eur(settings.fee_two_cents) %></strong> (2 equipos)<% if (settings.pay_deadline) { %> · antes del <%= fmtDate(settings.pay_deadline) %><% } %>, a pagar en recepción. La licencia FCP (<%= eur(settings.licence_price_cents) %> aprox.) la tramita cada jugador/a por su cuenta en <a href="https://www.fcpadel.cat" target="_blank" rel="noopener">fcpadel.cat</a>; el club no la tramita.</p>
   <% const fv = (n) => (form && form[n] != null ? form[n] : ''); %>
   <% const fsel = (n, v) => (form && String(form[n]) === String(v) ? 'selected' : ''); %>
   <form method="post" action="/equipos/inscripcion">

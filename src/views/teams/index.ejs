@@ -7,7 +7,7 @@
     <p><span class="badge ok">Inscripción abierta</span>
       <% if (settings.close_date) { %> · cierra el <strong><%= fmtDate(settings.close_date) %></strong><% } %>
       <% if (settings.pay_deadline) { %> · cuota antes del <strong><%= fmtDate(settings.pay_deadline) %></strong><% } %></p>
-    <p>Cuota de inscripción: <strong><%= eur(settings.fee_one_cents) %></strong> (1 equipo) · <strong><%= eur(settings.fee_two_cents) %></strong> (2 equipos). Licencia FCP: <strong><%= eur(settings.licence_price_cents) %></strong> aprox.</p>
+    <p>Cuota de inscripción: <strong><%= eur(settings.fee_one_cents) %></strong> (1 equipo) · <strong><%= eur(settings.fee_two_cents) %></strong> (2 equipos), a pagar en recepción. Licencia FCP: <strong><%= eur(settings.licence_price_cents) %></strong> aprox., que tramita cada jugador/a por su cuenta en <a href="https://www.fcpadel.cat" target="_blank" rel="noopener">fcpadel.cat</a> (el club no la tramita).</p>
     <p><a class="btn" href="/equipos/inscripcion">Inscribirme en los equipos →</a></p>
   <% } else { %>
     <p><span class="badge warn">Inscripción cerrada</span> <span class="mut">Ahora mismo no se admiten inscripciones nuevas. Si quieres jugar, apúntate a la lista de espera desde el formulario.</span></p>

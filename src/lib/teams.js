@@ -284,7 +284,8 @@ function register(data) {
     if (secondTeamId === teamId) return { error: 'El segundo equipo tiene que ser distinto del primero.' };
   }
   // La licencia y la cuota ya no se preguntan en el formulario (7-dic-2026):
-  // se gestionan en recepción; se guardan con los valores por defecto.
+  // la cuota se paga en recepción y la licencia la tramita cada jugador/a
+  // en fcpadel.cat (15-dic-2026); se guardan con los valores por defecto.
   const dup = edb.prepare('SELECT 1 FROM team_registrations WHERE member_no = ? AND season = ?')
     .get(effectiveNo, season);
   if (dup) return { error: 'Ya estás inscrito/a en los equipos federados esta temporada. Si quieres cambiar algo, contacta con recepción.' };
@@ -293,7 +294,7 @@ function register(data) {
     const r = edb.prepare(`INSERT INTO team_registrations
       (season, member_no, name, phone, email, modality, team_id, second_team_id, level,
        licence_mode, fee_mode, comments, status, needs_verification)
-      VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, 'recepcion', 'efectivo', ?, ?, ?)`)
+      VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, 'tpv', 'efectivo', ?, ?, ?)`)
       .run(season, effectiveNo, name, phone, email, modality, teamId, secondTeamId,
         Math.round(level * 4) / 4, (data.comments || '').trim(), waitlist ? 'lista_espera' : 'pendiente',
         verified ? 0 : 1);
