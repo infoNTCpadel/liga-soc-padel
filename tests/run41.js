@@ -227,6 +227,18 @@ srv.on('error', e => { console.log('FALLO: no arranca', e.message); process.exit
   reg = mdb("SELECT * FROM team_registrations WHERE member_no = '401'")[0];
   ok(reg.modality === 'veteranos' && reg.team_id === vetA && reg.second_team_id === femA, 'modalidad derivada del equipo y segundo equipo de la otra modalidad');
 
+  // 20. Listado admin sin HTML escapado ni control de licencia; portada
+  // pública con los inscritos sin equipo (sin verificar no salen).
+  r = await admin.req('GET', '/admin/equipos');
+  ok(!r.text.includes('&lt;br&gt;') && !r.text.includes('&lt;span'), 'listado admin sin HTML escapado');
+  ok(r.text.includes('2º: Femenino A'), 'listado admin muestra el 2º equipo deseado');
+  ok(!r.text.includes('<th>Licencia</th>') && !r.text.includes('sin licencia tramitada'), 'listado admin sin control de licencia');
+  r = await pub.req('GET', '/equipos');
+  ok(r.text.includes('Inscritos sin equipo todavía') && r.text.includes('Bruno Díaz') && r.text.includes('Carla Ruiz'), 'portada lista inscritos sin equipo');
+  ok(!r.text.includes('Fede Prueba') && !r.text.includes('Elena Prueba'), 'sin verificar no salen en la portada');
+  r = await recep.req('GET', '/recepcion/equipos?f=todos');
+  ok(!r.text.includes('<th>Licencia</th>') && r.text.includes('Cobros'), 'recepción sin control de licencia');
+
   console.log(`\nrun41: ${pass} OK, ${fail} FALLOS`);
   srv.kill(); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); srv.kill(); process.exit(1); });

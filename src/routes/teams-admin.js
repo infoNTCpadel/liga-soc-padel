@@ -76,12 +76,11 @@ router.get('/csv', (req, res) => {
     modality: req.query.modality || '', team: req.query.team ? Number(req.query.team) : '',
   });
   const q = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
-  const csv = ['nombre;telefono;email;n_socio;socio_verificado;modalidad;equipo_deseado;segundo_equipo;equipo_asignado;segundo_asignado;nivel;licencia_via;licencia_tramitada;cuota_via;cuota_pagada;cuota_importe;estado;inscrito_el']
+  const csv = ['nombre;telefono;email;n_socio;socio_verificado;modalidad;equipo_deseado;segundo_equipo;equipo_asignado;segundo_asignado;nivel;cuota_via;cuota_pagada;cuota_importe;estado;inscrito_el']
     .concat(regs.map(r => [
       r.name, r.phone, r.email, r.member_no, r.needs_verification ? 'no' : 'sí', T.modalityName(r.modality),
       r.teamName, r.secondTeamName, r.assignedName, r.assignedSecondName,
       r.level == null ? '' : r.level,
-      T.LICENCE_MODES[r.licence_mode] || r.licence_mode, r.licence_done ? 'sí' : 'no',
       T.FEE_MODES[r.fee_mode] || r.fee_mode, r.fee_paid ? 'sí' : 'no',
       (r.feeDue / 100).toFixed(2).replace('.', ','), T.statusName(r.status),
       (r.created_at || '').slice(0, 16).replace('T', ' '),

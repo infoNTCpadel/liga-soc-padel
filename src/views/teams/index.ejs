@@ -31,3 +31,22 @@
   </div>
 <% } %>
 <% if (!Object.keys(byModality).length) { %><div class="card"><p class="mut">Todavía no hay equipos activos.</p></div><% } %>
+
+<% if (unassigned.length) { %>
+  <h2>Inscritos sin equipo todavía (<%= unassigned.length %>)</h2>
+  <div class="card">
+    <p class="small mut">Jugadores/as inscritos que aún no tienen equipo asignado. El club irá confirmando los equipos.</p>
+    <div class="tblwrap"><table class="tbl">
+    <thead><tr><th>Jugador/a</th><th>Modalidad</th><th>Equipo que quiere</th><th></th></tr></thead>
+    <tbody>
+    <% for (const p of unassigned) { %>
+    <tr>
+      <td><strong><%= p.name %></strong></td>
+      <td><%= modalityName(p.modality) %></td>
+      <td><%= p.desiredName || 'Sin preferencia' %></td>
+      <td><% if (p.status === 'lista_espera') { %><span class="badge warn">Lista de espera</span><% } %></td>
+    </tr>
+    <% } %>
+    </tbody></table></div>
+  </div>
+<% } %>

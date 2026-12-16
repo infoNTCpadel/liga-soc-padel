@@ -430,6 +430,15 @@ function countAssigned(teamId) {
     WHERE season = ? AND status = 'asignado' AND (assigned_team_id = ? OR assigned_second_team_id = ?)`)
     .get(getSetting('season'), teamId, teamId).c;
 }
+// Inscritos aún sin equipo asignado (para la portada pública, junto a los
+// equipos). Sin verificar y rechazados no salen.
+function unassignedPlayers() {
+  return edb.prepare(`SELECT r.name, r.status, r.modality, t.name AS desiredName
+    FROM team_registrations r
+    LEFT JOIN teams t ON t.id = r.team_id
+    WHERE r.season = ? AND r.status IN ('pendiente', 'lista_espera') AND r.needs_verification = 0
+    ORDER BY r.name`).all(getSetting('season'));
+}
 
 // ---- Equipación (igual que en la Academia) ----
 // Una fila por jugador y prenda: pendiente (falta enviar a producir) →
@@ -615,7 +624,7 @@ module.exports = {
   memberNoMatches, verifyMember,
   LICENCE_MODES, FEE_MODES, STATUSES, statusName, feeDueCents,
   register, getRegistration, listRegistrations, counts, assign, setStatus, setLicence, setFeePaid,
-  setMemberVerified, removeRegistration, roster, countAssigned,
+  setMemberVerified, removeRegistration, roster, countAssigned, unassignedPlayers,
   GARMENTS, GARMENT_SIZES, KIT_STATUSES, setSizes, addKitItem, sendKitOrder, receiveKitOrder,
   advanceKitItem, revertKitItem, deleteKitItem, listKitItems, kitCounts, kitSummary,
   kitSummaryText, kitPlayers,

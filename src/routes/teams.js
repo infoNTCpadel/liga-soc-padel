@@ -44,7 +44,7 @@ router.get('/', (req, res) => {
   }
   res.renderPage('teams/index', {
     byModality, settings, open: T.inscriptionOpen(), eur: T.eur, fmtDate: T.fmtDate,
-    modalityName: T.modalityName, sexName: T.sexName,
+    modalityName: T.modalityName, sexName: T.sexName, unassigned: T.unassignedPlayers(),
   });
 });
 

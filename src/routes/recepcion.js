@@ -126,18 +126,19 @@ router.post('/pago', (req, res) => {
   res.redirect('/recepcion/cobros?f=' + f + (req.body.q ? '&q=' + encodeURIComponent(req.body.q) : ''));
 });
 
-// ---- Equipos federados: marcar cuota pagada y licencia tramitada ----
+// ---- Equipos federados: marcar cuota pagada ----
 // Solo control de cobros: recepción no asigna equipos ni cambia estados.
+// La licencia no se controla (la tramita cada jugador en fcpadel.cat).
 // La equipación sí la lleva recepción (tallas, prendas, tandas y entregas).
 router.use('/equipos/equipacion', require('./teams-kit')('/recepcion/equipos/equipacion'));
 router.get('/equipos', (req, res) => {
   const f = req.query.f === 'todos' ? 'todos' : 'pendientes';
   const q = (req.query.q || '').trim();
   let regs = T.listRegistrations({ f: 'todos', q });
-  if (f === 'pendientes') regs = regs.filter(r => !r.fee_paid || !r.licence_done);
+  if (f === 'pendientes') regs = regs.filter(r => !r.fee_paid);
   res.renderPage('recepcion/equipos', {
     regs, f, q, counts: T.counts(), settings: T.getSettings(),
-    statusName: T.statusName, eur: T.eur, licenceModes: T.LICENCE_MODES, feeModes: T.FEE_MODES,
+    statusName: T.statusName, eur: T.eur, feeModes: T.FEE_MODES,
   });
 });
 router.post('/equipos/:id/pago', (req, res) => {

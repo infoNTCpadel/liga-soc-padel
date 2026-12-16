@@ -8,7 +8,6 @@
   <div class="stat"><b><%= counts.pendientes %></b><span>pendientes de asignar</span></div>
   <div class="stat"><b><%= counts.asignados %></b><span>asignados</span></div>
   <div class="stat"><b><%= counts.sinVerificar %></b><span>pendientes de verificar socio</span></div>
-  <div class="stat"><b><%= counts.sinLicencia %></b><span>sin licencia tramitada</span></div>
   <div class="stat"><b><%= counts.sinPagar %></b><span>sin cuota pagada</span></div>
   <div class="stat"><b><%= counts.listaEspera %></b><span>en lista de espera</span></div>
 </div>
@@ -24,7 +23,6 @@
         <option value="pendientes" <%= f === 'pendientes' ? 'selected' : '' %>>Pendientes de asignar</option>
         <option value="sin_verificar" <%= f === 'sin_verificar' ? 'selected' : '' %>>Pendientes de verificar socio</option>
         <option value="sin_equipo" <%= f === 'sin_equipo' ? 'selected' : '' %>>Pendientes sin equipo</option>
-        <option value="sin_licencia" <%= f === 'sin_licencia' ? 'selected' : '' %>>Sin licencia tramitada</option>
         <option value="sin_pagar" <%= f === 'sin_pagar' ? 'selected' : '' %>>Sin cuota pagada</option>
         <option value="asignados" <%= f === 'asignados' ? 'selected' : '' %>>Asignados</option>
         <option value="lista_espera" <%= f === 'lista_espera' ? 'selected' : '' %>>Lista de espera</option>
@@ -53,7 +51,7 @@
 
 <% if (!regs.length) { %><div class="card"><p class="mut">No hay inscripciones con esos filtros.</p></div><% } else { %>
 <div class="card"><div class="tblwrap"><table class="tbl">
-<thead><tr><th>Jugador/a</th><th>Socio</th><th>Modalidad · Nivel</th><th>Equipo deseado</th><th>Licencia</th><th>Cuota</th><th>Estado</th><th>Reparto</th></tr></thead>
+<thead><tr><th>Jugador/a</th><th>Socio</th><th>Modalidad · Nivel</th><th>Equipo deseado</th><th>Cuota</th><th>Estado</th><th>Reparto</th></tr></thead>
 <tbody>
 <% for (const r of regs) { %>
 <tr>
@@ -66,13 +64,8 @@
       <button class="btn small" type="submit">Verificar socio</button>
     </form><% } %></td>
   <td><%= modalityName(r.modality) %><br><span class="small mut">Nivel <%= r.level == null ? '—' : r.level %></span></td>
-  <td><%= r.teamName || 'Sin equipo' %><%= r.secondTeamName ? `<br><span class="small mut">2º: ${r.secondTeamName}</span>` : '' %>
-    <% if (r.assignedName) { %><br><strong>→ <%= r.assignedName %></strong><%= r.assignedSecondName ? `<br><span class="small">2º: ${r.assignedSecondName}</span>` : '' %><% } %></td>
-  <td><span class="small"><%= licenceModes[r.licence_mode] || r.licence_mode %></span><br>
-    <form method="post" action="/admin/equipos/inscripcion/<%= r.id %>/licencia" style="display:inline">
-      <input type="hidden" name="done" value="<%= r.licence_done ? '0' : '1' %>">
-      <button class="btn small <%= r.licence_done ? '' : 'ghost' %>" type="submit"><%= r.licence_done ? '✓ Tramitada' : 'Marcar tramitada' %></button>
-    </form></td>
+  <td><%= r.teamName || 'Sin equipo' %><% if (r.secondTeamName) { %><br><span class="small mut">2º: <%= r.secondTeamName %></span><% } %>
+    <% if (r.assignedName) { %><br><strong>→ <%= r.assignedName %></strong><% if (r.assignedSecondName) { %><br><span class="small">2º: <%= r.assignedSecondName %></span><% } %><% } %></td>
   <td><span class="small"><%= feeModes[r.fee_mode] || r.fee_mode %> · <%= eur(r.feeDue) %></span><br>
     <form method="post" action="/admin/equipos/inscripcion/<%= r.id %>/cuota" style="display:inline">
       <input type="hidden" name="paid" value="<%= r.fee_paid ? '0' : '1' %>">
