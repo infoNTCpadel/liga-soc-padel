@@ -1,15 +1,22 @@
-// Subida de archivos sin dependencias: parser multipart mínimo + carteles de eventos.
-// El redimensionado se hace en el navegador (canvas → JPG ligero); aquí solo se
-// valida tipo por magic bytes y peso máximo, y se guarda en DATA_DIR/event-posters/.
+// Subida de archivos sin dependencias: parser multipart mínimo + carteles de eventos
+// y PDF del orden de juego. El redimensionado del cartel se hace en el navegador
+// (canvas → JPG ligero); aquí solo se valida tipo por magic bytes y peso máximo,
+// y se guarda en DATA_DIR/event-posters/ (carteles) y DATA_DIR/event-pdfs/ (PDF).
 const fs = require('fs');
 const path = require('path');
 const { dataDir } = require('../db');
 
 const MAX_BYTES = 3 * 1024 * 1024;      // tope del cuerpo multipart
 const MAX_IMG = 800 * 1024;             // tope de la imagen (el navegador la deja en ~100-200 KB)
+const MAX_PDF = 5 * 1024 * 1024;        // tope del PDF del orden de juego
 
 function postersDir() {
   const d = path.join(dataDir, 'event-posters');
+  fs.mkdirSync(d, { recursive: true });
+  return d;
+}
+function pdfsDir() {
+  const d = path.join(dataDir, 'event-pdfs');
   fs.mkdirSync(d, { recursive: true });
   return d;
 }
@@ -125,4 +132,47 @@ function posterPath(filename) {
   return fs.existsSync(fp) ? fp : null;
 }
 
-module.exports = { parseMultipart, validImage, savePoster, removePoster, posterPath, postersDir };
+// ---- PDF del orden de juego (mismo patrón que el cartel) ----
+// Devuelve mensaje de error o null si el PDF vale. Solo PDF por magic bytes.
+function validPdf(file) {
+  if (!file || !file.data || file.data.length === 0) return 'Elige un PDF primero.';
+  if (file.data.length > MAX_PDF) return 'El PDF pesa más de 5 MB.';
+  const d = file.data;
+  const isPdf = d[0] === 0x25 && d[1] === 0x50 && d[2] === 0x44 && d[3] === 0x46; // %PDF
+  if (!isPdf) return 'El archivo no es un PDF válido.';
+  return null;
+}
+
+function isPdfOf(f, eventId) {
+  return f.endsWith('.pdf') && (f === `${eventId}.pdf` || f.startsWith(`${eventId}-`));
+}
+function deletePdfsOf(dir, eventId) {
+  for (const f of fs.readdirSync(dir)) {
+    if (isPdfOf(f, eventId)) fs.rmSync(path.join(dir, f), { force: true });
+  }
+}
+
+// Guarda el PDF del evento (id) y devuelve el nombre de archivo, o '' si no hay.
+// Nombre versionado por subida, igual que el cartel (sin caché vieja).
+function savePdf(eventId, file) {
+  const dir = pdfsDir();
+  deletePdfsOf(dir, eventId); // borra versiones anteriores
+  if (!file || !file.data || file.data.length === 0) return '';
+  const stamp = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const name = `${eventId}-${stamp}.pdf`;
+  fs.writeFileSync(path.join(dir, name), file.data);
+  return name;
+}
+
+function removePdf(eventId) {
+  deletePdfsOf(pdfsDir(), eventId);
+}
+
+function pdfPath(filename) {
+  if (!/^\d+(?:-[a-z0-9]+)?\.pdf$/.test(filename || '')) return null;
+  const fp = path.join(pdfsDir(), filename);
+  return fs.existsSync(fp) ? fp : null;
+}
+
+module.exports = { parseMultipart, validImage, savePoster, removePoster, posterPath, postersDir,
+  validPdf, savePdf, removePdf, pdfPath, pdfsDir, MAX_PDF };

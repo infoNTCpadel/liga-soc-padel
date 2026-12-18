@@ -19,6 +19,20 @@
 </div>
 
 <div class="card">
+  <h3>Orden de juego (PDF)</h3>
+  <% if (ev.pdf_file) { %>
+    <p class="small">PDF actual: <a href="/eventos/<%= ev.slug %>/pdf?v=<%= ev.pdf_file %>" target="_blank" rel="noopener"><%= ev.pdf_name || 'orden-de-juego.pdf' %></a> — visible en la ficha pública del evento.</p>
+    <form method="post" action="/admin/eventos/<%= ev.id %>/pdf/quitar" style="display:inline"><button class="btn small ghost" type="submit">Quitar PDF</button></form>
+  <% } else { %>
+    <p class="small mut">Sin PDF. Sube el orden de juego y saldrá un botón de descarga en la ficha pública.</p>
+  <% } %>
+  <form method="post" action="/admin/eventos/<%= ev.id %>/pdf" enctype="multipart/form-data" style="margin-top:8px;display:flex;gap:8px;align-items:end;flex-wrap:wrap">
+    <div class="field" style="margin:0"><label><%= ev.pdf_file ? 'Sustituir PDF' : 'Subir PDF' %></label><input type="file" name="pdf" accept="application/pdf,.pdf"></div>
+    <button class="btn small" type="submit"><%= ev.pdf_file ? 'Sustituir' : 'Subir' %></button>
+  </form>
+</div>
+
+<div class="card">
   <h3>Inscritos (<%= inscritos.length %>)<%= parejas ? ` · ${parejas} pareja(s)` : '' %><%= left !== null ? ` · ${left} plazas libres` : '' %></h3>
   <% if (inscritos.length) { %><p class="small">💶 Cobrado: <strong><%= eur(cobrado) %></strong> · Pendiente: <strong><%= eur(pendiente) %></strong><% if (hasDualPrice) { %> · <span class="mut">En cada inscrito puedes corregir Socio ↔ No socio y se le aplica su precio.</span><% } %></p><% } %>
   <p>

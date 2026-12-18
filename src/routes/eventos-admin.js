@@ -125,6 +125,29 @@ router.post('/:id/poster/quitar', (req, res) => {
   res.redirect('/admin/eventos/' + req.params.id);
 });
 
+// Subir / sustituir el PDF del orden de juego (descargable en la ficha pública)
+router.post('/:id/pdf', async (req, res) => {
+  const back = (err) => res.redirect('/admin/eventos/' + req.params.id + (err ? '?error=' + encodeURIComponent(err) : ''));
+  let file;
+  try {
+    const mp = await U.parseMultipart(req, 6 * 1024 * 1024);
+    file = mp && mp.file;
+  } catch (e) {
+    return back(e.message);
+  }
+  const pdfErr = U.validPdf(file);
+  if (pdfErr) return back(pdfErr);
+  E.setPdf(req.params.id, U.savePdf(req.params.id, file), file.filename);
+  back();
+});
+
+// Quitar el PDF del orden de juego
+router.post('/:id/pdf/quitar', (req, res) => {
+  U.removePdf(req.params.id);
+  E.setPdf(req.params.id, '', '');
+  res.redirect('/admin/eventos/' + req.params.id);
+});
+
 // Cambiar estado
 router.post('/:id/estado', (req, res) => {
   E.setStatus(req.params.id, req.body.status);

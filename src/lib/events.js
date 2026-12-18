@@ -43,6 +43,9 @@ try {
   edb.exec(`UPDATE events SET status = 'cerrada' WHERE inscriptions_open = 0`);
 } catch (e) { /* ya existe */ }
 try { edb.exec(`ALTER TABLE events ADD COLUMN poster TEXT NOT NULL DEFAULT ''`); } catch (e) { /* ya existe */ }
+// PDF del orden de juego (descargable desde la ficha pública) + nombre original
+try { edb.exec(`ALTER TABLE events ADD COLUMN pdf_file TEXT NOT NULL DEFAULT ''`); } catch (e) { /* ya existe */ }
+try { edb.exec(`ALTER TABLE events ADD COLUMN pdf_name TEXT NOT NULL DEFAULT ''`); } catch (e) { /* ya existe */ }
 // Doble precio: price_cents = socios; price_nonmember_cents NULL = mismo precio para todos
 try { edb.exec(`ALTER TABLE events ADD COLUMN price_nonmember_cents INTEGER`); } catch (e) { /* ya existe */ }
 // Precio congelado por inscrito (el que le tocaba al inscribirse) + si era socio
@@ -197,12 +200,17 @@ function setStatus(id, status) {
 }
 function deleteEvent(id) {
   try { require('./upload').removePoster(id); } catch (e) { /* sin cartel */ }
+  try { require('./upload').removePdf(id); } catch (e) { /* sin PDF */ }
   edb.prepare('DELETE FROM event_slug_redirects WHERE event_id = ?').run(id);
   edb.prepare('DELETE FROM event_inscriptions WHERE event_id = ?').run(id);
   edb.prepare('DELETE FROM events WHERE id = ?').run(id);
 }
 function setPoster(id, filename) {
   edb.prepare('UPDATE events SET poster = ? WHERE id = ?').run(filename || '', id);
+}
+function setPdf(id, filename, originalName) {
+  edb.prepare('UPDATE events SET pdf_file = ?, pdf_name = ? WHERE id = ?')
+    .run(filename || '', filename ? String(originalName || '').slice(0, 120) : '', id);
 }
 function countInscriptions(eventId) {
   return edb.prepare('SELECT COUNT(*) c FROM event_inscriptions WHERE event_id = ?').get(eventId).c;
@@ -361,7 +369,7 @@ module.exports = {
   normalizeSlug, validateSlug, eventForOldSlug,
   hasDualPrice, isMemberNo, priceFor, inscPrice, priceLabel,
   listEvents, publicEvents, getEvent, getEventById,
-  createEvent, updateEvent, setStatus, deleteEvent, setPoster, countInscriptions, spotsLeft,
+  createEvent, updateEvent, setStatus, deleteEvent, setPoster, setPdf, countInscriptions, spotsLeft,
   inscribe, inscribePair, listInscriptions, inscriptionsWithPairs, pairUp, unpair,
   setPaid, setNotes, NOTES_MAX, listEventsReception, publicInscriptionLines, setInscriptionMemberType, removeInscription, eur, fmtDate,
 };

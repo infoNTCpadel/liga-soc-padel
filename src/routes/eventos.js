@@ -29,6 +29,25 @@ router.get('/:slug/poster', (req, res) => {
   res.sendFile(fp);
 });
 
+// PDF del orden de juego (descargable desde la ficha)
+router.get('/:slug/pdf', (req, res) => {
+  const ev = E.getEvent(req.params.slug);
+  if (!ev) {
+    const old = E.eventForOldSlug(req.params.slug);
+    if (old) return res.redirect(302, `/eventos/${old.slug}/pdf${old.pdf_file ? '?v=' + encodeURIComponent(old.pdf_file) : ''}`);
+    return res.status(404).end();
+  }
+  if (ev.status === 'oculta' || !ev.pdf_file) return res.status(404).end();
+  const fp = U.pdfPath(ev.pdf_file);
+  if (!fp) return res.status(404).end();
+  const original = ev.pdf_name || `orden-de-juego-${ev.slug}.pdf`;
+  const ascii = original.replace(/[^\x20-\x7E]/g, '').replace(/["\\]/g, '') || `orden-de-juego-${ev.slug}.pdf`;
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `inline; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(original)}`);
+  res.setHeader('Cache-Control', 'public, max-age=86400');
+  res.sendFile(fp);
+});
+
 // Reconocimiento por teléfono + nº de socio: solo si AMBOS coinciden con la
 // misma ficha del directorio se devuelven los datos para autorrellenar el
 // formulario (nombre, nivel, sexo). Nunca email. Con límite por IP (anti-sondeo).

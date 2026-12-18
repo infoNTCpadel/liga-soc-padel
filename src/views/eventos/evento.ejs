@@ -19,6 +19,10 @@
 
 <% if (error) { %><div class="alert error"><%= error %></div><% } %>
 
+<% if (ev.pdf_file) { %>
+<p><a class="btn" href="/eventos/<%= ev.slug %>/pdf?v=<%= ev.pdf_file %>" target="_blank" rel="noopener">📄 Orden de juego (PDF)</a></p>
+<% } %>
+
 <% if (inscLines.length) { %>
 <div class="card">
   <h3>Inscritos</h3>
